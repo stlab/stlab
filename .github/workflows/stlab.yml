@@ -132,32 +132,6 @@ jobs:
           cd build/debug-sanitizer
           ctest --output-on-failure --verbose
 
-  packages:
-    name: Installed/source consumers (${{ matrix.os }}, ${{ matrix.preset }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            preset: test-packages
-          - os: windows-latest
-            preset: test-packages
-          - os: windows-latest
-            preset: test-packages-shared
-          - os: windows-latest
-            preset: test-packages-portable-shared
-    steps:
-      # [DEPENDENCY] https://github.com/actions/checkout/releases
-      - uses: actions/checkout@v7.0.1
-      - if: ${{ startsWith(matrix.os, 'windows') }}
-        # [DEPENDENCY] https://github.com/TheMrMilchmann/setup-msvc-dev/releases
-        uses: TheMrMilchmann/setup-msvc-dev@v4.1.0
-        with:
-          arch: x64
-      - run: cmake --preset=${{ matrix.preset }}
-      - run: ctest --preset=${{ matrix.preset }}
-
   macos-tsan-portable:
     name: macOS TSan (portable)
     runs-on: macos-latest

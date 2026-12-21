@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 
 include(cmake/CPM.cmake)
 # [DEPENDENCY] https://github.com/stlab/cpp-library/releases
-CPMAddPackage("gh:stlab/cpp-library@5.6.0")
+CPMAddPackage("gh:stlab/cpp-library@7.2.0")
 include("${cpp-library_SOURCE_DIR}/cpp-library.cmake")
 cpp_library_enable_dependency_tracking()
 
@@ -12,6 +12,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 project(stlab LANGUAGES CXX)
 cpp_library_set_version()
 option(STLAB_INSTALL "Enable installation of stlab" ${PROJECT_IS_TOP_LEVEL})
+
+CPMAddPackage("gh:stlab/stlab-forest@0.0.0")
 
 add_compile_options(
   $<$<CXX_COMPILER_ID:MSVC>:/EHsc>
@@ -41,10 +43,14 @@ add_library(stlab-core INTERFACE)
 add_library(stlab::stlab-core ALIAS stlab-core)
 target_link_libraries(stlab PUBLIC
   $<BUILD_INTERFACE:stlab::execution>
-  $<INSTALL_INTERFACE:stlab::$<1:execution>>)
+  $<INSTALL_INTERFACE:stlab::$<1:execution>>
+  $<BUILD_INTERFACE:stlab::forest>
+  $<INSTALL_INTERFACE:stlab::$<1:forest>>)
 target_link_libraries(stlab-core INTERFACE
   $<BUILD_INTERFACE:stlab::execution>
-  $<INSTALL_INTERFACE:stlab::$<1:execution>>)
+  $<INSTALL_INTERFACE:stlab::$<1:execution>>
+  $<BUILD_INTERFACE:stlab::forest>
+  $<INSTALL_INTERFACE:stlab::$<1:forest>>)
 # Defer the installed package's target lookup to the consumer. Otherwise CMake
 # requires the source dependency to be exported even when its install option is OFF.
 
@@ -75,6 +81,22 @@ endif()
 
 add_subdirectory(include/stlab)
 add_subdirectory(src)
+
+include("${cpp-library_SOURCE_DIR}/cmake/cpp-library-install.cmake")
+cpp_library_map_dependency("stlab::execution" "stlab-execution ${STLAB_EXECUTION_VERSION}")
+cpp_library_map_dependency("stlab::forest" "stlab-forest 0.0.0")
+cpp_library_map_dependency("stlab::copy-on-write" "stlab-copy-on-write 1.1.1")
+cpp_library_map_dependency("stlab::enum-ops" "stlab-enum-ops 1.2.0")
+_cpp_library_setup_install(
+  NAME "stlab"
+  PACKAGE_NAME "stlab"
+  VERSION "${PROJECT_VERSION}"
+  NAMESPACE "stlab"
+  INSTALL_OPTION STLAB_INSTALL
+  HEADERS TRUE)
+if(STLAB_INSTALL)
+  install(TARGETS stlab-core EXPORT stlabTargets)
+endif()
 
 # [DEPENDENCY] https://github.com/stlab/stlab-copy-on-write/releases
 CPMAddPackage("gh:stlab/stlab-copy-on-write@1.1.1")
@@ -114,21 +136,4 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_DOCS)
     VERSION "${PROJECT_VERSION}"
     DESCRIPTION "Modern, modular C++ algorithms, data structures, and concurrency primitives"
     DOCS_EXCLUDE_SYMBOLS "stlab::detail")
-endif()
-
-include("${cpp-library_SOURCE_DIR}/cmake/cpp-library-install.cmake")
-cpp_library_map_dependency("stlab::execution" "stlab-execution ${STLAB_EXECUTION_VERSION}")
-# These existing release dependencies can be supplied by CPM's source cache without
-# a tracked find_package call; retain their actual package constraints for installation.
-cpp_library_map_dependency("stlab::copy-on-write" "stlab-copy-on-write 1.1.1")
-cpp_library_map_dependency("stlab::enum-ops" "stlab-enum-ops 1.2.0")
-_cpp_library_setup_install(
-  NAME "stlab"
-  PACKAGE_NAME "stlab"
-  VERSION "${PROJECT_VERSION}"
-  NAMESPACE "stlab"
-  INSTALL_OPTION STLAB_INSTALL
-  HEADERS TRUE)
-if(STLAB_INSTALL)
-  install(TARGETS stlab-core EXPORT stlabTargets)
 endif()

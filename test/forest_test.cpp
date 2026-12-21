@@ -12,6 +12,8 @@
 // stlab
 #include <stlab/forest.hpp>
 #include <stlab/forest_algorithms.hpp>
+#include <stlab/forest/config.hpp>
+#include <stlab/concurrency/future.hpp>
 #include <stlab/utility.hpp>
 #include <string>
 #include <utility>
@@ -22,6 +24,16 @@
 using namespace stlab;
 
 /**************************************************************************************************/
+
+TEST_CASE("forest reverses its root sequence") {
+    forest<int> f;
+    f.push_back(1);
+    f.push_back(2);
+    f.reverse(forest<int>::child_iterator(f.begin()), forest<int>::child_iterator(f.end()));
+
+    auto values = preorder_range(f);
+    CHECK(std::vector<int>(values.begin(), values.end()) == std::vector<int>{2, 1});
+}
 
 TEST_CASE("empty_forest") {
     forest<int> f;
