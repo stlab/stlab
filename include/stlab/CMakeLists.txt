@@ -3,8 +3,6 @@ target_sources( stlab INTERFACE
   TYPE HEADERS
   BASE_DIRS ../
   FILES
-    algorithm/reverse.hpp
-
     concurrency/await.hpp
     concurrency/channel.hpp
     concurrency/concurrency.hpp
@@ -16,13 +14,8 @@ target_sources( stlab INTERFACE
     concurrency/tuple_algorithm.hpp
     concurrency/utility.hpp
 
-    iterator/set_next.hpp
-    iterator/concepts.hpp
-
     test/model.hpp
 
-    forest.hpp
-    forest_algorithms.hpp
     functional.hpp
     memory.hpp
     scope.hpp
