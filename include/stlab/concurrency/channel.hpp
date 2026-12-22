@@ -14,9 +14,9 @@
  *
  *  @details
  *  [Channels](https://en.wikipedia.org/wiki/Channel_(programming)) follow the tradition of
- *  [communicating sequential processes (CSP)](https://en.wikipedia.org/wiki/Communicating_sequential_processes).
- *  They let you build **processing graphs** that can be run many times, unlike wiring that uses
- *  only one-shot futures.
+ *  [communicating sequential processes
+ * (CSP)](https://en.wikipedia.org/wiki/Communicating_sequential_processes). They let you build
+ * **processing graphs** that can be run many times, unlike wiring that uses only one-shot futures.
  *
  *  Each channel has sending and receiving ends. A receiver can attach a **process** that runs when
  *  values arrive. Channels support split, zip, zip-with, and merge style composition.
@@ -26,10 +26,10 @@
  *  - an **await-process** type with `await(...)`, `yield()`, and `state() const` returning
  *    `process_state_scheduled` (`process_state` plus a `chrono::nanoseconds` deadline).
  *
- *  Optional await-process members: `close()` when upstream closes while awaiting; `set_error(exception_ptr)`
- *  when upstream throws. While `state()` is `process_state::await`, values arrive via `await`; when
- *  it is `process_state::yield`, the runtime calls `yield()` (subject to buffer limits and timers
- *  encoded in the scheduled time point).
+ *  Optional await-process members: `close()` when upstream closes while awaiting;
+ * `set_error(exception_ptr)` when upstream throws. While `state()` is `process_state::await`,
+ * values arrive via `await`; when it is `process_state::yield`, the runtime calls `yield()`
+ * (subject to buffer limits and timers encoded in the scheduled time point).
  */
 
 #include <stlab/config.hpp>
@@ -95,8 +95,8 @@ enum class message_t : std::uint8_t { argument, error };
 /// @details
 /// The runtime uses the pair to choose `await` vs `yield()` and optional timers. If `first` is
 /// `yield` and the time point is in the past, `yield()` runs next; if it is in the future, a timer
-/// fires `yield()` when it expires. For `await`, a past/now time point can trigger `yield()` when no
-/// value arrives; a future time point starts a timeout that yields if no value arrives before it
+/// fires `yield()` when it expires. For `await`, a past/now time point can trigger `yield()` when
+/// no value arrives; a future time point starts a timeout that yields if no value arrives before it
 /// expires (cancelled when a value does arrive). Optional `close()` is invoked when upstream closes
 /// while awaiting; optional `set_error(exception_ptr)` receives upstream exceptions.
 using process_state_scheduled = std::pair<process_state, std::chrono::nanoseconds>;
@@ -426,12 +426,12 @@ template <typename T>
 auto find_argument_error(T& argument) -> std::optional<std::exception_ptr> {
     std::optional<std::exception_ptr> result;
 
-    auto error_index = tuple_find(argument, [](const auto& c) {
+    auto error_index = stlab::tuple_find_if(argument, [](const auto& c) {
         return static_cast<message_t>(c.index()) == message_t::error;
     });
 
     if (error_index != std::tuple_size_v<T>) {
-        result = get_i(
+        result = stlab::tuple_get(
             argument, error_index, [](auto& elem) { return std::get<std::exception_ptr>(elem); },
             std::exception_ptr{});
     }
@@ -480,7 +480,7 @@ struct zip_with_queue_strategy {
     queue_t _queue;
 
     [[nodiscard]] auto empty() const -> bool {
-        return tuple_find(_queue, [](const auto& c) { return c.empty(); }) != Size;
+        return stlab::tuple_find_if(_queue, [](const auto& c) { return c.empty(); }) != Size;
     }
 
     template <std::size_t... I, typename U>
@@ -530,16 +530,17 @@ struct round_robin_queue_strategy {
     queue_t _queue;
 
     [[nodiscard]] auto empty() const -> bool {
-        return get_i(_queue, _index, [](const auto& c) { return c.empty(); }, true);
+        return stlab::tuple_get(_queue, _index, [](const auto& c) { return c.empty(); }, true);
     }
 
     auto front() {
         assert(!empty() && "front on an empty container is a very bad idea!");
-        return std::make_tuple(get_i(_queue, _index, [](auto& c) { return c.front(); }, item_t{}));
+        return std::make_tuple(
+            stlab::tuple_get(_queue, _index, [](auto& c) { return c.front(); }, item_t{}));
     }
 
     void pop_front() {
-        void_i(_queue, _index, [](auto& c) { c.pop_front(); });
+        stlab::tuple_invoke(_queue, _index, [](auto& c) { c.pop_front(); });
         _popped_index = _index;
         ++_index;
         if (_index == Size) _index = 0; // restart from the first sender
@@ -584,18 +585,18 @@ struct unordered_queue_strategy {
     queue_t _queue;
 
     [[nodiscard]] auto empty() const -> bool {
-        return tuple_find(_queue, [](const auto& c) { return !c.empty(); }) == Size;
+        return stlab::tuple_find_if(_queue, [](const auto& c) { return !c.empty(); }) == Size;
     }
 
     auto front() {
         assert(!empty() && "front on an empty container is a very bad idea!");
-        _index = tuple_find(_queue, [](const auto& c) { return !c.empty(); });
-        return std::make_tuple(
-            get_i(_queue, _index, [](auto& c) { return std::move(c.front()); }, item_t{}));
+        _index = stlab::tuple_find_if(_queue, [](const auto& c) { return !c.empty(); });
+        return std::make_tuple(stlab::tuple_get(
+            _queue, _index, [](auto& c) { return std::move(c.front()); }, item_t{}));
     }
 
     void pop_front() {
-        void_i(_queue, _index, [](auto& c) { c.pop_front(); });
+        stlab::tuple_invoke(_queue, _index, [](auto& c) { c.pop_front(); });
         _popped_index = _index;
     }
 
@@ -1417,10 +1418,10 @@ auto zip(S s, const R&... r) {
 ///
 /// @details
 /// Default queue size is **1** (a value must be received before the process may yield the next).
-/// Combine `buffer_size` with a process using `operator&` before attaching via `receiver::operator|`.
-/// `buffer_size{0}` means no bound other than available memory. While yielding, a process may run
-/// until its buffer is full, then suspends; during `await` it may suspend even when the buffer is
-/// not full if no value is available.
+/// Combine `buffer_size` with a process using `operator&` before attaching via
+/// `receiver::operator|`. `buffer_size{0}` means no bound other than available memory. While
+/// yielding, a process may run until its buffer is full, then suspends; during `await` it may
+/// suspend even when the buffer is not full if no value is available.
 struct buffer_size {
     std::size_t _value;
     /// Constructs a buffer limit of `b` elements (`0` = unbounded).

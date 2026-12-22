@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 
 include(cmake/CPM.cmake)
 # [DEPENDENCY] https://github.com/stlab/cpp-library/releases
-CPMAddPackage("gh:stlab/cpp-library@5.6.0")
+CPMAddPackage("gh:stlab/cpp-library@7.2.0")
 include("${cpp-library_SOURCE_DIR}/cpp-library.cmake")
 cpp_library_enable_dependency_tracking()
 
@@ -22,6 +22,19 @@ include(GNUInstallDirs)
 include(CMakeDependentOption)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
+add_library(stlab)
+add_library(stlab::stlab ALIAS stlab)
+add_library(stlab-core INTERFACE)
+add_library(stlab::stlab-core ALIAS stlab-core)
+include("${cpp-library_SOURCE_DIR}/cmake/cpp-library-install.cmake")
+_cpp_library_setup_install(
+  NAME "stlab"
+  PACKAGE_NAME "stlab"
+  VERSION "${PROJECT_VERSION}"
+  NAMESPACE "stlab"
+  INSTALL_OPTION STLAB_INSTALL
+  HEADERS TRUE)
+
 # [DEPENDENCY] https://github.com/stlab/stlab-execution/releases
 set(STLAB_EXECUTION_VERSION 1.0.2)
 CPMAddPackage("gh:stlab/stlab-execution@${STLAB_EXECUTION_VERSION}")
@@ -35,11 +48,15 @@ if(NOT stlab_execution_imported)
   endforeach()
 endif()
 
-add_library(stlab)
-add_library(stlab::stlab ALIAS stlab)
-add_library(stlab-core INTERFACE)
-add_library(stlab::stlab-core ALIAS stlab-core)
+# Pin the algorithm extraction until its first release.
+CPMAddPackage(
+  NAME stlab-algorithm
+  GITHUB_REPOSITORY stlab/stlab-algorithm
+  GIT_TAG 1ff693be51647d6760540f6791f0562553434bd0
+  OPTIONS "STLAB_ALGORITHM_INSTALL OFF")
 target_link_libraries(stlab PUBLIC
+  $<BUILD_INTERFACE:stlab::algorithm>
+  $<INSTALL_INTERFACE:stlab::$<1:algorithm>>
   $<BUILD_INTERFACE:stlab::execution>
   $<INSTALL_INTERFACE:stlab::$<1:execution>>)
 target_link_libraries(stlab-core INTERFACE
@@ -118,17 +135,11 @@ endif()
 
 include("${cpp-library_SOURCE_DIR}/cmake/cpp-library-install.cmake")
 cpp_library_map_dependency("stlab::execution" "stlab-execution ${STLAB_EXECUTION_VERSION}")
+cpp_library_map_dependency("stlab::algorithm" "stlab-algorithm")
 # These existing release dependencies can be supplied by CPM's source cache without
 # a tracked find_package call; retain their actual package constraints for installation.
 cpp_library_map_dependency("stlab::copy-on-write" "stlab-copy-on-write 1.1.1")
 cpp_library_map_dependency("stlab::enum-ops" "stlab-enum-ops 1.2.0")
-_cpp_library_setup_install(
-  NAME "stlab"
-  PACKAGE_NAME "stlab"
-  VERSION "${PROJECT_VERSION}"
-  NAMESPACE "stlab"
-  INSTALL_OPTION STLAB_INSTALL
-  HEADERS TRUE)
 if(STLAB_INSTALL)
   install(TARGETS stlab-core EXPORT stlabTargets)
 endif()

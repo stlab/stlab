@@ -121,6 +121,10 @@ endif()
 add_executable(stlab.test.serial_queue serial_queue_test.cpp main.cpp)
 add_executable(stlab.test.system_timer system_timer_test.cpp main.cpp)
 add_executable(stlab.test.tuple_algorithm tuple_algorithm_test.cpp main.cpp)
+# This target intentionally verifies the deprecated tuple compatibility API.
+target_compile_options(stlab.test.tuple_algorithm PRIVATE
+  $<$<CXX_COMPILER_ID:MSVC>:/wd4996>
+  $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wno-deprecated-declarations>)
 add_executable(stlab.test.cow cow_test.cpp main.cpp)
 add_executable(stlab.test.task task_test.cpp main.cpp)
 add_executable(stlab.test.tuple tuple_test.cpp main.cpp)

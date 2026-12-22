@@ -48,9 +48,9 @@ STLAB_VERSION_NAMESPACE_BEGIN()
  *
  *  @details
  *  Use this module for hierarchical data and algorithms that need **fullorder** iterators
- *  (leading/trailing edges), **child** views, and range helpers (`preorder_range`, `postorder_range`,
- *  `depth_range`, `filter_fullorder_range`, etc.). Higher-level shape algorithms live in
- *  `forest_algorithms.hpp` (`stlab::forests`).
+ *  (leading/trailing edges), **child** views, and range helpers (`preorder_range`,
+ * `postorder_range`, `depth_range`, `filter_fullorder_range`, etc.). Higher-level shape algorithms
+ * live in `forest_algorithms.hpp` (`stlab::forests`).
  *  @{
  */
 
@@ -795,14 +795,16 @@ private:
 
 /**************************************************************************************************/
 
-namespace unsafe {
+STLAB_VERSION_NAMESPACE_END()
 
 /**************************************************************************************************/
 
-template <class T> // T is node<T>
-struct set_next_fn<detail::forest_iterator<T>> {
-    void operator()(detail::forest_iterator<T> x, detail::forest_iterator<T> y) const {
-        using node_t = typename detail::node<T>;
+template <class T>
+struct unsafe::set_next_fn<STLAB_VERSION_NAMESPACE()::detail::forest_iterator<T>> {
+    /// Links the forest edges in both traversal directions.
+    void operator()(STLAB_VERSION_NAMESPACE()::detail::forest_iterator<T> x,
+                    STLAB_VERSION_NAMESPACE()::detail::forest_iterator<T> y) const {
+        using node_t = typename STLAB_VERSION_NAMESPACE()::detail::node<T>;
 
         x._node->link(x.edge(), node_t::next_s) = y._node;
         y._node->link(y.edge(), node_t::prior_s) = x._node;
@@ -811,7 +813,7 @@ struct set_next_fn<detail::forest_iterator<T>> {
 
 /**************************************************************************************************/
 
-} // namespace unsafe
+STLAB_VERSION_NAMESPACE_BEGIN()
 
 /**************************************************************************************************/
 
@@ -821,10 +823,11 @@ struct set_next_fn<detail::forest_iterator<T>> {
  *
  * @details
  * Values are stored in a tree threaded for bidirectional **fullorder** traversal (each node appears
- * at a leading edge and again at a trailing edge). `begin()` / `end()` traverse that order; typedefs
- * such as `preorder_iterator` and `postorder_iterator` select `edge_iterator` specializations.
- * `size()` is \f$O(1)\f$ when `size_valid()` is true; otherwise it walks the forest. Many mutating
- * operations preserve the cached size; some splices can invalidate it on source and/or destination.
+ * at a leading edge and again at a trailing edge). `begin()` / `end()` traverse that order;
+ * typedefs such as `preorder_iterator` and `postorder_iterator` select `edge_iterator`
+ * specializations. `size()` is \f$O(1)\f$ when `size_valid()` is true; otherwise it walks the
+ * forest. Many mutating operations preserve the cached size; some splices can invalidate it on
+ * source and/or destination.
  *
  * @par Erasing nodes
  * `erase(position)` removes that node. If it had children, those children become siblings inserted
@@ -885,7 +888,8 @@ public:
 
     void swap(forest& x) noexcept { std::swap(*this, x); }
 
-    /// Returns the number of nodes; \f$O(1)\f$ when `size_valid()` is true, otherwise a linear walk.
+    /// Returns the number of nodes; \f$O(1)\f$ when `size_valid()` is true, otherwise a linear
+    /// walk.
     ///
     /// @details
     /// Most operations keep the cached count consistent. Some **splice** overloads (e.g. moving a
@@ -1022,20 +1026,22 @@ auto operator!=(const forest<T>& x, const forest<T>& y) -> bool {
 
 /**************************************************************************************************/
 
-namespace unsafe {
+STLAB_VERSION_NAMESPACE_END()
 
 /**************************************************************************************************/
 
-template <class I> // I models a FullorderIterator
-struct set_next_fn<child_iterator<I>> {
-    void operator()(const child_iterator<I>& x, const child_iterator<I>& y) {
+template <class I>
+struct unsafe::set_next_fn<STLAB_VERSION_NAMESPACE()::child_iterator<I>> {
+    /// Links child positions through their fullorder forest edges.
+    void operator()(const STLAB_VERSION_NAMESPACE()::child_iterator<I>& x,
+                    const STLAB_VERSION_NAMESPACE()::child_iterator<I>& y) {
         unsafe::set_next(pivot_of(x.base()), y.base());
     }
 };
 
 /**************************************************************************************************/
 
-} // namespace unsafe
+STLAB_VERSION_NAMESPACE_BEGIN()
 
 /**************************************************************************************************/
 
@@ -1210,7 +1216,8 @@ auto child_end(const I& x) -> child_iterator<I> {
 /**************************************************************************************************/
 
 /// Presents the **children** of a node (given by a fullorder iterator into `forest`) as a small
-/// sequence-like interface: `front` / `back` / `push_front` / `push_back` / `pop_front` / `pop_back`.
+/// sequence-like interface: `front` / `back` / `push_front` / `push_back` / `pop_front` /
+/// `pop_back`.
 template <class Forest>
 class child_adaptor {
 public:
@@ -1241,7 +1248,8 @@ private:
 
 /**************************************************************************************************/
 
-/// Half-open range [`begin`, `end`) of forest iterators; used by `child_range`, `preorder_range`, etc.
+/// Half-open range [`begin`, `end`) of forest iterators; used by `child_range`, `preorder_range`,
+/// etc.
 template <class I>
 struct forest_range {
     I _f;
