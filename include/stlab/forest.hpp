@@ -160,7 +160,9 @@ struct child_iterator {
 
     [[nodiscard]] auto base() const -> I { return _x; }
 
+    /// Borrows the current child's value.
     auto operator*() const -> reference { return dereference(); }
+    /// Returns a pointer to the current child's value.
     auto operator->() const -> pointer { return &dereference(); }
     auto operator++() -> auto& {
         increment();
@@ -200,6 +202,7 @@ private:
         pivot(_x);
     }
 
+    /// Borrows the current child's value.
     auto dereference() const -> reference { return *_x; }
 };
 
