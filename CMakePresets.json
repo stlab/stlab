@@ -28,10 +28,7 @@
         {
             "name": "base-cpp17",
             "hidden": true,
-            "inherits": "base",
-            "cacheVariables": {
-                "CMAKE_CXX_STANDARD": "17"
-            }
+            "inherits": "base-cpp20"
         },
         {
             "name": "base-sanitizer",
@@ -64,7 +61,7 @@
         },
         {
             "name": "debug-cpp17",
-            "description": "Debug build with C++17",
+            "description": "Legacy preset name for a C++20 debug build",
             "inherits": "base-cpp17"
         },
         {
@@ -183,9 +180,9 @@
         {
             "name": "clang-tidy",
             "description": "Run clang-tidy without fixes. On Windows with MSVC, the 32-bit clang-tidy can crash (0xC0000005); use clang-tidy-win64 or set CMAKE_CXX_CLANG_TIDY to your VC/Tools/Llvm/x64/bin/clang-tidy.exe",
-            "inherits": "base-cpp17",
+            "inherits": "base-cpp20",
             "cacheVariables": {
-                "CMAKE_CXX_CLANG_TIDY": "clang-tidy;--extra-arg=-std=c++17"
+                "CMAKE_CXX_CLANG_TIDY": "clang-tidy;--extra-arg=-std=c++20"
             }
         },
         {
@@ -198,7 +195,7 @@
                 "rhs": "Windows"
             },
             "cacheVariables": {
-                "CMAKE_CXX_CLANG_TIDY": "$env{VCINSTALLDIR}Tools/Llvm/x64/bin/clang-tidy.exe;--extra-arg=/std:c++17;--extra-arg=/EHsc"
+                "CMAKE_CXX_CLANG_TIDY": "$env{VCINSTALLDIR}Tools/Llvm/x64/bin/clang-tidy.exe;--extra-arg=/std:c++20;--extra-arg=/EHsc"
             }
         },
         {
@@ -206,13 +203,13 @@
             "description": "Run clang-tidy with auto-fix",
             "inherits": "clang-tidy",
             "cacheVariables": {
-                "CMAKE_CXX_CLANG_TIDY": "clang-tidy;--extra-arg=-std=c++17;--fix"
+                "CMAKE_CXX_CLANG_TIDY": "clang-tidy;--extra-arg=-std=c++20;--fix"
             }
         },
         {
             "name": "include-what-you-use",
             "description": "Run include-what-you-use analysis",
-            "inherits": "base-cpp17",
+            "inherits": "base-cpp20",
             "cacheVariables": {
                 "CMAKE_CXX_INCLUDE_WHAT_YOU_USE": "include-what-you-use;-Xiwyu;--mapping_file=/usr/local/Cellar/include-what-you-use/0.23/libexec/share/include-what-you-use/boost-all.imp"
             }

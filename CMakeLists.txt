@@ -52,7 +52,7 @@ endif()
 CPMAddPackage(
   NAME stlab-algorithm
   GITHUB_REPOSITORY stlab/stlab-algorithm
-  GIT_TAG 1ff693be51647d6760540f6791f0562553434bd0
+  GIT_TAG 10f060078293dcd110c3ef4a8417c4fe73b7fb3d
   OPTIONS "STLAB_ALGORITHM_INSTALL OFF")
 target_link_libraries(stlab PUBLIC
   $<BUILD_INTERFACE:stlab::algorithm>
@@ -134,12 +134,14 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_DOCS)
 endif()
 
 include("${cpp-library_SOURCE_DIR}/cmake/cpp-library-install.cmake")
-cpp_library_map_dependency("stlab::execution" "stlab-execution ${STLAB_EXECUTION_VERSION}")
-cpp_library_map_dependency("stlab::algorithm" "stlab-algorithm")
+cpp_library_map_dependency("$<INSTALL_INTERFACE:stlab::$<1:execution>>"
+  "stlab-execution ${STLAB_EXECUTION_VERSION}")
+cpp_library_map_dependency("$<INSTALL_INTERFACE:stlab::$<1:algorithm>>" "stlab-algorithm")
 # These existing release dependencies can be supplied by CPM's source cache without
 # a tracked find_package call; retain their actual package constraints for installation.
-cpp_library_map_dependency("stlab::copy-on-write" "stlab-copy-on-write 1.1.1")
-cpp_library_map_dependency("stlab::enum-ops" "stlab-enum-ops 1.2.0")
+cpp_library_map_dependency("$<INSTALL_INTERFACE:stlab::$<1:copy-on-write>>"
+  "stlab-copy-on-write 1.1.1")
+cpp_library_map_dependency("$<INSTALL_INTERFACE:stlab::$<1:enum-ops>>" "stlab-enum-ops 1.2.0")
 if(STLAB_INSTALL)
   install(TARGETS stlab-core EXPORT stlabTargets)
 endif()

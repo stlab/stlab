@@ -77,6 +77,7 @@ if(STLAB_CONFIG_TESTS AND NOT CMAKE_CROSSCOMPILING AND NOT stlab_execution_impor
       "-DEXECUTION_SOURCE:PATH=${stlab_execution_source}"
       "-DTOOLKIT_SOURCE:PATH=${cpp-library_SOURCE_DIR}"
       "-DTEST_BINARY:PATH=${CMAKE_CURRENT_BINARY_DIR}/execution_coexistence"
+      "-DALGORITHM_INCLUDES=$<TARGET_GENEX_EVAL:stlab::algorithm,$<TARGET_PROPERTY:stlab::algorithm,INTERFACE_INCLUDE_DIRECTORIES>>"
       "-DTEST_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}"
       "-DTEST_MSVC:BOOL=${MSVC}"
       "-DTEST_GENERATOR=${CMAKE_GENERATOR}"
@@ -121,16 +122,19 @@ endif()
 add_executable(stlab.test.serial_queue serial_queue_test.cpp main.cpp)
 add_executable(stlab.test.system_timer system_timer_test.cpp main.cpp)
 add_executable(stlab.test.tuple_algorithm tuple_algorithm_test.cpp main.cpp)
-# This target intentionally verifies the deprecated tuple compatibility API.
-target_compile_options(stlab.test.tuple_algorithm PRIVATE
-  $<$<CXX_COMPILER_ID:MSVC>:/wd4996>
-  $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wno-deprecated-declarations>)
 add_executable(stlab.test.cow cow_test.cpp main.cpp)
 add_executable(stlab.test.task task_test.cpp main.cpp)
 add_executable(stlab.test.tuple tuple_test.cpp main.cpp)
 add_executable(stlab.test.traits traits_test.cpp main.cpp)
 add_executable(stlab.test.forest forest_test.cpp main.cpp)
 add_executable(stlab.test.utility utility_test.cpp main.cpp)
+
+# These targets intentionally verify deprecated compatibility APIs.
+foreach(component IN ITEMS tuple_algorithm forest)
+  target_compile_options(stlab.test.${component} PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/wd4996>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wno-deprecated-declarations>)
+endforeach()
 
 # Disable GCC's existing false positive; see github.com/stlab/stlab/issues/438.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "11")
