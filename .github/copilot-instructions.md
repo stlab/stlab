@@ -2,7 +2,7 @@
 
 ## Repository overview
 
-STLab is a C++ library in the `stlab` namespace providing futures, channels, await helpers, serial queues, and general utilities. STLab-owned public headers live under `include/stlab/`, with `src/stlab.cpp` as its only compiled source. Its public dependency `stlab-execution` owns tasks, executors, timers, thread naming, and `pre_exit` under their existing include paths and source-level names. Those headers and runtime implementations live in the dependency's repository. Tests are in `test/`, documentation under `docs/`, and build configuration is driven by CMake presets in `CMakePresets.json`.
+STLab is a C++20 library in the `stlab` namespace providing futures, channels, await helpers, serial queues, and general utilities. STLab-owned public headers live under `include/stlab/`, with `src/stlab.cpp` as its only compiled source. Its public dependency `stlab-execution` owns tasks, executors, timers, thread naming, and `pre_exit` under their existing include paths and source-level names. Those headers and runtime implementations live in the dependency's repository. Its public dependency `stlab-algorithm` owns node and generic tuple algorithms. Tests are in `test/`, documentation under `docs/`, and build configuration is driven by CMake presets in `CMakePresets.json`.
 
 This is a header-heavy library with platform-specific scheduling support. Most functionality is implemented as reusable concurrency primitives rather than application-level frameworks.
 
@@ -31,7 +31,7 @@ ctest --preset=debug-cpp20 -R future
 Common presets:
 
 - `debug-cpp20` — default development configuration
-- `debug-cpp17` — C++17 compatibility build
+- `debug-cpp17` — legacy preset name for a C++20 build
 - `debug-sanitizer` — TSan + UBSan
 - `debug-portable` — portable task system
 - `debug-asan` — address sanitizer build
@@ -65,7 +65,7 @@ Source builds accept backend options through STLab, but execution resolves them.
 - Public API and behavior are documented with Doxygen contract comments in `///` style adjacent to declarations. These comments are treated as the authoritative API contract.
 - Function contracts are intentionally simple and concise; they usually include a summary and any necessary preconditions/postconditions/complexity notes.
 - Tests should validate observable behavior from the public interface, not implementation details. This repository treats tests as specification checks, not white-box implementation coverage.
-- The library targets C++17/20/23 and is designed to work across Linux, macOS, Windows, and Emscripten; scheduler and executor selection is intentionally platform-aware.
+- The library requires C++20 or later and is designed to work across Linux, macOS, Windows, and Emscripten; scheduler and executor selection is intentionally platform-aware.
 - Keep changes consistent with the surrounding header-only/public-API style: avoid introducing application-level patterns or ad hoc build scripts when the existing CMake/preset structure already covers the need.
 - Code formatting follows `.clang-format` conventions: 100-column limit, 4-space indentation, left-aligned pointer declarators, sorted includes/using declarations.
 
@@ -79,7 +79,7 @@ Source builds accept backend options through STLab, but execution resolves them.
 
 When making a change:
 
-1. Build the relevant preset (`debug-cpp20` unless the change specifically targets C++17 compatibility or sanitizer coverage).
+1. Build the relevant preset (`debug-cpp20` unless the change specifically targets another configuration or sanitizer coverage).
 2. Run the smallest related test target or CTest filter.
 3. Prefer a focused validation path over broad rebuilds; this repository's test binaries are component-oriented and easy to target.
 

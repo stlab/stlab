@@ -44,7 +44,7 @@ Release changelogs are listed in [CHANGES.md](CHANGES.md).
 
 ## Requirements
 
-- A standards-compliant C++17, C++20, or C++23 compiler
+- A standards-compliant C++20 or later compiler
 - **Building** the library requires CMake 3.24 or later; this repository's
   schema-8 presets require CMake 3.28 or later (execution's schema-5 presets use 3.24).
 - **Testing or developing** uses Ninja and doctest, fetched by CMake.
@@ -63,6 +63,12 @@ Consumers must rebuild; existing v2 C entry points and source spellings are pres
 Futures, channels, await helpers, ready futures, serial queues, and general utilities
 remain STLab-owned. Independent inline namespaces preserve source-level names,
 not the C++ ABI of previously built clients.
+
+Node and generic tuple algorithms come from
+[stlab-algorithm](https://github.com/stlab/stlab-algorithm). STLab requires C++20;
+the `debug-cpp17` preset name remains an alias for a C++20 build. See the
+[algorithm migration guide](https://github.com/stlab/stlab-algorithm/blob/10f060078293dcd110c3ef4a8417c4fe73b7fb3d/docs/migration.md)
+for replacements for the deprecated compatibility APIs.
 
 `stlab/config.hpp` includes `stlab/execution/config.hpp`. STLab owns only its release
 version/namespace and coroutine configuration; execution owns backend selection, export,
@@ -117,7 +123,7 @@ cmake -S . -B ../BUILD -DCMAKE_BUILD_TYPE=# SEE BELOW
 but there are other options you may need to append in order to be successful. Among them:
 
 - `-DCMAKE_BUILD_TYPE=`[**`Release`**|`Debug`] to build the given configuration (required unless you're using Visual Studio or another multi-config generator).
-- `-DCMAKE_CXX_STANDARD=`[`17`|**`20`**|`23`] to build with compliance to the given C++ standard.
+- `-DCMAKE_CXX_STANDARD=`[**`20`**|`23`] to build with compliance to the given C++ standard.
 - `-DBUILD_TESTING=`[`ON`, `OFF`] turn off if you intend to build, but not test, this library.
 
 STLab and execution configuration options (backend options are resolved only by execution):
@@ -170,7 +176,7 @@ A typical invocation might look like this:
 
 ```
 
-cmake -S . -B ../BUILD -GNinja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake -S . -B ../BUILD -GNinja -DCMAKE_CXX_STANDARD=20 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 ```
 
@@ -179,7 +185,7 @@ If you organize the build directory into subdirectories you can support multiple
 ```
 
 rm -rf ../builds/portable
-cmake -S . -B ../builds/portable -GXcode -DCMAKE_CXX_STANDARD=17 -DBUILD_TESTING=ON -DSTLAB_TASK_SYSTEM=portable -DCMAKE_OSX_DEPLOYMENT_TARGET=macosx14.4
+cmake -S . -B ../builds/portable -GXcode -DCMAKE_CXX_STANDARD=20 -DBUILD_TESTING=ON -DSTLAB_TASK_SYSTEM=portable -DCMAKE_OSX_DEPLOYMENT_TARGET=macosx14.4
 
 ```
 
@@ -202,6 +208,8 @@ installation procedures:
 - [stlab-execution](https://github.com/stlab/stlab-execution)
 - [stlab-copy-on-write](https://github.com/stlab/stlab-copy-on-write)
 - [stlab-enum-ops](https://github.com/stlab/stlab-enum-ops)
+- [stlab-algorithm](https://github.com/stlab/stlab-algorithm), at the revision
+  pinned in `CMakeLists.txt` until a release is selected
 
 Then configure, build, and install STLab:
 
@@ -259,7 +267,7 @@ ctest --preset=debug-cpp20 -R "^stlab.config.execution_coexistence$" --output-on
 
 Configure again with `-DSTLAB_CONFIG_TESTS=OFF` to disable it.
 
-It independently builds execution in C++17/20 and STLab in C++17/20 with
+It independently builds execution in C++17/20 and STLab in C++20 with
 `STLAB_NO_STD_COROUTINES=ON/OFF`, then compiles both configuration include orders
 and the future API with warnings as errors. Only STLab defines the coroutine
 macro; execution's headers also compile in C++17 regardless of its build standard.

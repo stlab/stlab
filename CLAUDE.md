@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-STLab is a C++ library (Boost Software License 1.0) providing futures, channels, await helpers, serial queues, and general utilities in the `stlab` namespace. Its public dependency `stlab-execution` provides tasks, executors, timers, thread naming, and `pre_exit` under their existing include paths and source-level names. The library supports C++17/20/23 and targets Linux (GCC, Clang), macOS (Apple Clang), Windows (MSVC), and WebAssembly (Emscripten).
+STLab is a C++ library (Boost Software License 1.0) providing futures, channels, await helpers, serial queues, and general utilities in the `stlab` namespace. Its public dependency `stlab-execution` provides tasks, executors, timers, thread naming, and `pre_exit` under their existing include paths and source-level names. Its public dependency `stlab-algorithm` provides node and generic tuple algorithms. The library requires C++20 or later and targets Linux (GCC, Clang), macOS (Apple Clang), Windows (MSVC), and WebAssembly (Emscripten).
 
 STLab-owned public headers live in `include/stlab/`; `src/stlab.cpp` is its only compiled source. Execution-owned headers and runtime implementations live in the `stlab-execution` repository, not this source tree. Everything else is tests, documentation, or build infrastructure.
 
@@ -32,7 +32,7 @@ Key presets:
 | Preset | Purpose |
 |--------|---------|
 | `debug-cpp20` | Standard debug build (default for development) |
-| `debug-cpp17` | C++17 compatibility build |
+| `debug-cpp17` | Legacy preset name for a C++20 build |
 | `debug-sanitizer` | TSan + UBSan |
 | `debug-asan` | Address sanitizer |
 | `debug-portable` | Force portable task system (no platform scheduler) |

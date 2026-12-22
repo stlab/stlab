@@ -35,6 +35,9 @@ else()
   set(standard_flag -std=c++)
 endif()
 
+list(TRANSFORM ALGORITHM_INCLUDES PREPEND "${include_flag}"
+  OUTPUT_VARIABLE algorithm_include_flags)
+
 # Recreate only this test's child directories, so stale option caches cannot mask ownership.
 file(REMOVE_RECURSE "${TEST_BINARY}")
 file(MAKE_DIRECTORY "${TEST_BINARY}")
@@ -55,7 +58,7 @@ foreach(execution_standard IN ITEMS 17 20)
     "${EXECUTION_SOURCE}/test/header_smoke.cpp")
 endforeach()
 
-foreach(stlab_standard IN ITEMS 17 20)
+foreach(stlab_standard IN ITEMS 20)
   foreach(no_coroutines IN ITEMS OFF ON)
     set(stlab_binary "${TEST_BINARY}/stlab-${stlab_standard}-${no_coroutines}")
     run("${CMAKE_COMMAND}" -S "${STLAB_SOURCE}" -B "${stlab_binary}"
@@ -77,6 +80,7 @@ foreach(stlab_standard IN ITEMS 17 20)
           "${include_flag}${stlab_binary}/include" "${include_flag}${STLAB_SOURCE}/include"
           "${include_flag}${TEST_BINARY}/execution-${execution_standard}/include"
           "${include_flag}${EXECUTION_SOURCE}/include"
+          ${algorithm_include_flags}
           "${STLAB_SOURCE}/test/execution_config_coexistence.cpp")
       endforeach()
     endforeach()
