@@ -17,8 +17,9 @@ cmake --build --preset=docs
 ```
 
 Open `build/docs/html/index.html` (preset `doxygen` writes to `build/doxygen/html`).
-[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds the same output and deploys
-it on pushes to `main`, when a GitHub Release is published, and on manual workflow dispatch.
+The `docs` job in [`.github/workflows/stlab.yml`](../.github/workflows/stlab.yml), taken from
+[cpp-library](https://github.com/stlab/cpp-library)'s CI template, builds the same output and
+deploys it when a GitHub Release is published.
 
 Authoritative prose lives in `include/stlab/**/*.hpp` as Doxygen comments.
 This reference covers only STLab-owned APIs. Tasks, executors, timers, thread

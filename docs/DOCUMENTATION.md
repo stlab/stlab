@@ -19,10 +19,11 @@ Relaxed Doxygen warnings are on by default (`STLAB_DOXYGEN_RELAXED_WARNINGS=ON`)
 
 ## Publishing
 
-[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds the `docs` preset and
+The `docs` job in [`.github/workflows/stlab.yml`](../.github/workflows/stlab.yml), taken from
+[cpp-library](https://github.com/stlab/cpp-library)'s CI template, builds the `docs` preset and
 deploys `build/docs/html/` to this repository's GitHub Pages project site,
-[stlab.cc/stlab/](https://stlab.cc/stlab/), on pushes to `main`, when a GitHub Release is
-published, and on manual workflow dispatch.
+[stlab.cc/stlab/](https://stlab.cc/stlab/), when a GitHub Release is published. The `doxygen`
+job in the same workflow builds the reference on every pull request and push to `main`.
 
 The [stlab.cc](https://stlab.cc) Jekyll site (blog, release table, about page) lives in
 [stlab/stlab.github.io](https://github.com/stlab/stlab.github.io). It links to the API reference

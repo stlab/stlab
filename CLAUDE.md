@@ -68,7 +68,8 @@ cmake --preset=docs
 cmake --build --preset=docs
 ```
 
-`.github/workflows/pages.yml` publishes this output to the project site at
+The `docs` job in `.github/workflows/stlab.yml` (from cpp-library's CI template) publishes this
+output to the project site on each published release, at
 https://stlab.cc/stlab/. The stlab.cc Jekyll site (blog, release notes) lives in the
 `stlab/stlab.github.io` repository.
 
