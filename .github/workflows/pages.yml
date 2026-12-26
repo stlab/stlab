@@ -1,9 +1,8 @@
-# Build Jekyll site + Doxygen API docs and deploy to GitHub Pages (stlab.cc).
+# Build the Doxygen API reference and deploy it to the stlab/stlab GitHub Pages project site
+# (https://stlab.github.io/stlab/, served as https://stlab.cc/stlab/ through the organization
+# site's custom domain). The stlab.cc site itself is built from stlab/stlab.github.io.
 
-name: Deploy Jekyll site to Pages
-
-env:
-  source: ./docs/
+name: Deploy API reference to Pages
 
 on:
   push:
@@ -30,35 +29,21 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Ruby
-        # [DEPENDENCY] https://github.com/ruby/setup-ruby/releases
-        uses: ruby/setup-ruby@v1.327.0
-        with:
-          # [DEPENDENCY] https://www.ruby-lang.org/en/downloads/
-          ruby-version: '4.0.7'
-          working-directory: docs
-          bundler-cache: true
-          cache-version: 0
       - name: Setup Pages
-        id: pages
         # [DEPENDENCY] https://github.com/actions/configure-pages/releases
         uses: actions/configure-pages@v6.0.0
       - name: Install Doxygen
         # [DEPENDENCY] https://github.com/ssciwr/doxygen-install/releases (v2.0.3)
         uses: ssciwr/doxygen-install@fa3e94d34131d3990b6b8ba939ab982964aa3758
-      - name: Test documentation data refresh
-        run: python3 ./docs/tools/docs/test-about.py
-      - name: Build full documentation site
-        run: bash ./docs/tools/docs/build-site.sh --refresh-releases
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          JEKYLL_BASEURL: ${{ steps.pages.outputs.base_path }}
-          JEKYLL_ENV: production
+      - name: Configure
+        run: cmake --preset=docs
+      - name: Build documentation
+        run: cmake --build --preset=docs
       - name: Upload artifact
         # [DEPENDENCY] https://github.com/actions/upload-pages-artifact/releases
         uses: actions/upload-pages-artifact@v5.0.0
         with:
-          path: ./docs/_site
+          path: ./build/docs/html
 
   deploy:
     environment:

@@ -1,62 +1,13 @@
-# stlab documentation site
+# STLab API reference
 
-Published at [stlab.cc](https://stlab.cc). This directory builds the **blog, release notes, and static pages** with Jekyll. **API reference** comes from **Doxygen** (merged into the site under `/doxygen/` in CI and local full builds).
+This directory holds the Doxygen inputs for the STLab API reference, published by this
+repository's GitHub Pages project site at [stlab.cc/stlab/](https://stlab.cc/stlab/)
+(`https://stlab.github.io/stlab/`, served through the organization site's custom domain).
 
-Pull requests for typos, examples, and other improvements are welcome. For library issues, use the [stlab repository](https://github.com/stlab/stlab).
+The [stlab.cc](https://stlab.cc) blog, release notes, and static pages are built from the
+[stlab/stlab.github.io](https://github.com/stlab/stlab.github.io) repository.
 
-## Full site (Jekyll + Doxygen)
-
-From the **repository root**, one script matches CI and production layout (`docs/_site/` including `docs/_site/doxygen/`):
-
-```bash
-./docs/tools/docs/build-site.sh
-```
-
-**Prerequisites (host):** Ruby 3.4.x ([`.ruby-version`](.ruby-version)), Bundler, CMake 3.28+, Ninja, Doxygen. On Windows, use the same tools in PowerShell or Git Bash, or use [Docker](tools/docker-tools/README.md) below.
-
-Options:
-
-- `--skip-doxygen` — Jekyll only (markdown/theme)
-- `--skip-jekyll` — rebuild API docs and copy into `_site/doxygen/` after editing headers
-- `--refresh-releases` — update `docs/_data/releases.json` from GitHub before building
-
-Release data refreshes also update contributors and tags. Set `GITHUB_TOKEN` to authenticate
-GitHub API requests and avoid the lower unauthenticated rate limit; CI uses its repository
-token with `contents: read` permission. Failed requests stop the build and leave the existing
-data files unchanged.
-
-Run the refresh regression checks with Bash and Python 3:
-
-```bash
-python3 docs/tools/docs/test-about.py
-```
-
-Serve the built tree:
-
-```bash
-cd docs && bundle exec jekyll serve --skip-initial-build
-```
-
-Or static file server:
-
-```bash
-npx --yes serve _site -p 3000
-```
-
-Live preview with auto-reload (maintainers): from repo root, `./docs/tools/docs/start.sh` (Docker or host with browser-sync). See [`tools/docker-tools/README.md`](tools/docker-tools/README.md).
-
-## Jekyll only (no API section)
-
-From this directory:
-
-```bash
-bundle install
-bundle exec jekyll serve
-```
-
-Home page links to `/doxygen/` will not work until you run a full `build-site.sh`. The folder `docs/doxygen/` is Doxyfile input only (not copied by Jekyll).
-
-## API reference (Doxygen only)
+## Build
 
 From the repository root:
 
@@ -65,9 +16,11 @@ cmake --preset=docs
 cmake --build --preset=docs
 ```
 
-Open `build/docs/html/index.html` (preset `doxygen` writes to `build/doxygen/html`). CI merges this into `docs/_site/doxygen/` via [`build-site.sh`](tools/docs/build-site.sh) (see [`.github/workflows/jekyll.yml`](../.github/workflows/jekyll.yml)).
+Open `build/docs/html/index.html` (preset `doxygen` writes to `build/doxygen/html`).
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds the same output and deploys
+it on pushes to `main`, when a GitHub Release is published, and on manual workflow dispatch.
 
-Authoritative prose lives in `include/stlab/**/*.hpp` as Doxygen comments. The old Hyde YAML/Markdown mirror under `docs/include/stlab/` has been removed; see [`include/README.md`](include/README.md).
+Authoritative prose lives in `include/stlab/**/*.hpp` as Doxygen comments.
 This reference covers only STLab-owned APIs. Tasks, executors, timers, thread
 naming, and process lifecycle are documented by the unpublished execution
 checkout's standalone `docs` preset; no execution site is assumed to exist.

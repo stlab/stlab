@@ -68,10 +68,9 @@ cmake --preset=docs
 cmake --build --preset=docs
 ```
 
-For the full Jekyll + Doxygen site (requires Ruby, Bundler, CMake, Ninja, Doxygen):
-```bash
-./docs/tools/docs/build-site.sh
-```
+`.github/workflows/pages.yml` publishes this output to the project site at
+https://stlab.cc/stlab/. The stlab.cc Jekyll site (blog, release notes) lives in the
+`stlab/stlab.github.io` repository.
 
 ## Platform/Scheduler Configuration
 
