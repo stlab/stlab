@@ -21,6 +21,10 @@ See [the release notes](https://github.com/stlab/stlab/releases/) for recent rel
   cpp-library uses release 5.5.0.
   Release order is toolkit → execution → STLab, followed by verification without
   source overrides and an actual approved execution version/minimum requirement.
+- The stlab.cc Jekyll site (blog and release notes) moved to
+  [stlab/stlab.github.io](https://github.com/stlab/stlab.github.io). The API reference is
+  now published at [stlab.cc/stlab/](https://stlab.cc/stlab/); old `/doxygen/` links
+  redirect there.
 
 ## v2.1.0 - 2025 - August 27
   - See [the release notes](https://github.com/stlab/stlab/releases/tag/v2.1.0) for details.

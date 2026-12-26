@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+  release:
+    types: [published]
 
 jobs:
   generate-matrix:
@@ -201,3 +203,43 @@ jobs:
         with:
           name: doxygen-html
           path: build/docs/html
+
+  # API reference deployment to GitHub Pages (https://stlab.cc/stlab/), taken from the `docs`
+  # job of cpp-library's CI template; keep in sync with
+  # https://github.com/stlab/cpp-library/blob/v7.4.1/templates/.github/workflows/ci.yml.in
+  # and the action pins in
+  # https://github.com/stlab/cpp-library/blob/v7.4.1/cmake/cpp-library-ci.cmake
+  docs:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    if: github.event_name == 'release' && github.event.action == 'published'
+    permissions:
+      id-token: write
+      pages: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Doxygen
+        uses: ssciwr/doxygen-install@fa3e94d34131d3990b6b8ba939ab982964aa3758
+
+      - name: Configure CMake
+        run: cmake --preset=docs
+
+      - name: Build Documentation
+        run: cmake --build --preset=docs
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/docs/html
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
