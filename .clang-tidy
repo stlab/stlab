@@ -1,5 +1,5 @@
-# Standard comes from the compile command (CMake); -std=c++17 here would be
-# wrong when using clang-cl (clang-tidy-win64 on Windows) which expects /std:c++17.
+# Standard comes from the compile command (CMake); -std=c++20 here would be
+# wrong when using clang-cl (clang-tidy-win64 on Windows) which expects /std:c++20.
 Checks: >
   cert-*,
   performance-*,

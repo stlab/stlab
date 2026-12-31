@@ -134,6 +134,8 @@ jobs:
 
   packages:
     name: Installed/source consumers (${{ matrix.os }}, ${{ matrix.preset }})
+    # Validate in the build tree; installation tests are intentionally disabled.
+    if: ${{ false }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

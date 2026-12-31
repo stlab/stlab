@@ -6,6 +6,7 @@
 
 /**************************************************************************************************/
 
+#include <stlab/algorithm/tuple.hpp>
 #include <stlab/concurrency/tuple_algorithm.hpp>
 
 #include <doctest/doctest.h>

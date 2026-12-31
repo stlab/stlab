@@ -23,8 +23,10 @@ source spellings and the v2 C execution ABI remain preserved.
  *  @brief Headers under @c stlab/algorithm/ .
  *
  *  @details
- *  Algorithms that complement the standard library, including utilities for intrusive iterator
- *  patterns used by @ref stlab_forest.
+ *  Deprecated compatibility adapters for algorithms provided by
+ *  [stlab-algorithm](https://github.com/stlab/stlab-algorithm).
+ *  Forest containers and traversal belong to
+ *  [stlab-forest](https://github.com/stlab/stlab-forest).
  */
 
 /** @defgroup stlab_concurrency concurrency
@@ -53,8 +55,11 @@ source spellings and the v2 C execution ABI remain preserved.
  *  @brief Headers under @c stlab/iterator/ .
  *
  *  @details
- *  Concepts and unsafe intrusive-list iterator helpers shared by @ref stlab_algorithm_reverse and
- *  @ref stlab_forest.
+ *  Compatibility with node-iterator concepts from
+ *  [stlab-algorithm](https://github.com/stlab/stlab-algorithm).
+ *  Intrusive-list algorithms and forest traversal are documented by
+ *  [stlab-algorithm](https://github.com/stlab/stlab-algorithm) and
+ *  [stlab-forest](https://github.com/stlab/stlab-forest), respectively.
  */
 
 /** @defgroup stlab_test test
