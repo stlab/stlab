@@ -214,8 +214,8 @@ installation procedures:
 - [stlab-execution](https://github.com/stlab/stlab-execution)
 - [stlab-copy-on-write](https://github.com/stlab/stlab-copy-on-write)
 - [stlab-enum-ops](https://github.com/stlab/stlab-enum-ops)
-- [stlab-algorithm](https://github.com/stlab/stlab-algorithm), at the revision
-  pinned in `CMakeLists.txt` until a release is selected
+- [stlab-algorithm](https://github.com/stlab/stlab-algorithm) 4.0.1
+- [stlab-forest](https://github.com/stlab/stlab-forest) 4.0.1
 
 Then configure, build, and install STLab:
 
