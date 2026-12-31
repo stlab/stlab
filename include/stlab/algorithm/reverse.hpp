@@ -3,73 +3,50 @@
     Distributed under the Boost Software License, Version 1.0.
     (See accompanying file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 */
-/**************************************************************************************************/
 
-#ifndef STLAB_ALGORITHM_REVERSE_HPP
-#define STLAB_ALGORITHM_REVERSE_HPP
+#ifndef STLAB_LEGACY_ALGORITHM_REVERSE_HPP
+#define STLAB_LEGACY_ALGORITHM_REVERSE_HPP
 
-/*! @file reverse.hpp
- *  @brief Reverse algorithms for bidirectional iterator ranges.
- */
+/// @file
+/// Compatibility adapters; include stlab-algorithm's node_reverse.hpp or reverse_until.hpp
+/// for node algorithms, and use C++20 ranges for value reversal.
 
 #include <algorithm>
-#include <iterator>
-#include <utility>
-
 #include <stlab/algorithm/node_reverse.hpp>
+#include <stlab/algorithm/reverse_until.hpp>
 #include <stlab/config.hpp>
 
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
-/** @defgroup stlab_algorithm_reverse reverse
- *  @ingroup stlab_algorithm
- *  @brief Reverse algorithms for bidirectional iterator ranges.
- *  @{
- */
-
-/// Reverses the elements in `range`.
+/// Reverses the values in `range`.
 ///
-/// Complexity: linear in the number of elements.
-template <class BidirectionalRange>
-inline void reverse(BidirectionalRange& range) {
-    std::reverse(std::begin(range), std::end(range));
+/// - Complexity: Half the range length in swaps; constant auxiliary space.
+template <class R>
+[[deprecated("Use std::ranges::reverse.")]]
+inline void reverse(R& range) {
+    std::ranges::reverse(range);
 }
 
-/// Copies the elements of `range` in reverse order to `result`.
+/// Copies the reversed values of `range` to `result`.
 ///
-/// Complexity: linear in the number of elements.
-template <class BidirectionalRange, class OutputIterator>
-inline void reverse_copy(BidirectionalRange& range, OutputIterator result) {
-    std::reverse_copy(std::begin(range), std::end(range), result);
+/// - Complexity: Linear in the range length; constant auxiliary space.
+template <class R, class O>
+[[deprecated("Use std::ranges::reverse_copy; its .out member is the advanced output.")]]
+inline void reverse_copy(R& range, O result) {
+    std::ranges::reverse_copy(range, result);
 }
 
-/// Copies the elements of `range` in reverse order to `result`.
+/// Copies the reversed values of a const `range` to `result`.
 ///
-/// Complexity: linear in the number of elements.
-template <class BidirectionalRange, class OutputIterator>
-inline void reverse_copy(const BidirectionalRange& range, OutputIterator result) {
-    std::reverse_copy(std::begin(range), std::end(range), result);
+/// - Complexity: Linear in the range length; constant auxiliary space.
+template <class R, class O>
+[[deprecated("Use std::ranges::reverse_copy; its .out member is the advanced output.")]]
+inline void reverse_copy(const R& range, O result) {
+    std::ranges::reverse_copy(range, result);
 }
-
-/// Reverses the range `[f, l)` until `m` is reached. Returns a range `[a, b)` of the unreversed
-/// subrange such that either `a == m` or `b == m`.
-///
-/// Complexity: linear in the number of elements exchanged.
-template <typename I> // I models BidirectionalIterator
-auto reverse_until(I f, I m, I l) -> std::pair<I, I> {
-    while (f != m && m != l) {
-        --l;
-        std::iter_swap(f, l);
-        ++f;
-    }
-
-    return std::pair<I, I>(f, l);
-}
-
-/** @} */
 
 STLAB_VERSION_NAMESPACE_END()
 } // namespace stlab
 
-#endif // STLAB_ALGORITHM_REVERSE_HPP
+#endif

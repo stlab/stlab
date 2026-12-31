@@ -10,11 +10,11 @@
 #include <doctest/doctest.h>
 
 // stlab
-#include <stlab/forest.hpp>
 #include <stlab/algorithm/reverse.hpp>
-#include <stlab/forest_algorithms.hpp>
-#include <stlab/forest/config.hpp>
 #include <stlab/concurrency/future.hpp>
+#include <stlab/forest.hpp>
+#include <stlab/forest/config.hpp>
+#include <stlab/forest_algorithms.hpp>
 #include <stlab/utility.hpp>
 #include <string>
 #include <utility>
@@ -187,6 +187,32 @@ using const_reverse_iterator_t = forest<std::string>::const_reverse_iterator;
 /**************************************************************************************************/
 
 } // namespace
+
+/**************************************************************************************************/
+
+TEST_CASE("reverse_algorithms_accept_child_ranges") {
+    auto f = big_test_forest();
+    auto children = child_range(std::next(f.begin()));
+    REQUIRE(to_string(children) == "CDE");
+
+    stlab::reverse(children);
+    REQUIRE(to_string(children) == "EDC");
+
+    std::vector<std::string> result;
+    stlab::reverse_copy(children, std::back_inserter(result));
+    REQUIRE(result == std::vector<std::string>({"C", "D", "E"}));
+
+    result.clear();
+    const auto& const_children = children;
+    stlab::reverse_copy(const_children, std::back_inserter(result));
+    REQUIRE(result == std::vector<std::string>({"C", "D", "E"}));
+
+    result.clear();
+    const auto& const_forest = f;
+    auto immutable_children = child_range(std::next(const_forest.begin()));
+    stlab::reverse_copy(immutable_children, std::back_inserter(result));
+    REQUIRE(result == std::vector<std::string>({"C", "D", "E"}));
+}
 
 /**************************************************************************************************/
 

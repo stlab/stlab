@@ -1,11 +1,9 @@
-#include <stlab/algorithm/node_reverse.hpp>
 #include <stlab/algorithm/reverse.hpp>
-#include <stlab/forest.hpp>
+#include <stlab/algorithm/reverse_until.hpp>
 
 #include <doctest/doctest.h>
 
 #include <array>
-#include <iterator>
 
 TEST_CASE("range reverse and reverse_copy handle mutable and const ranges") {
     std::array values{1, 2, 3};

@@ -15,6 +15,8 @@ target_sources( stlab INTERFACE
     concurrency/tuple_algorithm.hpp
     concurrency/utility.hpp
 
+    iterator/concepts.hpp
+
     test/model.hpp
 
     functional.hpp
