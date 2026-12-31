@@ -11,6 +11,7 @@
 
 // stlab
 #include <stlab/forest.hpp>
+#include <stlab/algorithm/reverse.hpp>
 #include <stlab/forest_algorithms.hpp>
 #include <stlab/forest/config.hpp>
 #include <stlab/concurrency/future.hpp>

@@ -126,6 +126,7 @@ add_executable(stlab.test.task task_test.cpp main.cpp)
 add_executable(stlab.test.tuple tuple_test.cpp main.cpp)
 add_executable(stlab.test.traits traits_test.cpp main.cpp)
 add_executable(stlab.test.forest forest_test.cpp main.cpp)
+add_executable(stlab.test.reverse reverse_test.cpp reverse_compatibility_test.cpp main.cpp)
 add_executable(stlab.test.utility utility_test.cpp main.cpp)
 
 # Disable GCC's existing false positive; see github.com/stlab/stlab/issues/438.
@@ -134,9 +135,9 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_G
 endif()
 
 foreach(component IN ITEMS channel executor future serial_queue system_timer tuple_algorithm
-    cow task tuple traits forest utility)
+    cow task tuple traits forest reverse utility)
   set(target stlab.test.${component})
-  if(NOT component STREQUAL "forest" AND NOT component STREQUAL "utility")
+  if(NOT component STREQUAL "forest" AND NOT component STREQUAL "reverse" AND NOT component STREQUAL "utility")
     target_compile_definitions(${target} PRIVATE STLAB_UNIT_TEST)
   endif()
   target_link_libraries(${target} PUBLIC stlab::testing)

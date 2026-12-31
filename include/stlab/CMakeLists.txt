@@ -3,6 +3,7 @@ target_sources( stlab INTERFACE
   TYPE HEADERS
   BASE_DIRS ../
   FILES
+    algorithm/reverse.hpp
     concurrency/await.hpp
     concurrency/channel.hpp
     concurrency/concurrency.hpp
