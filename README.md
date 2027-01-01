@@ -138,9 +138,8 @@ developer shell, then `cmake --build --preset=clang-tidy`. cpp-library selects
 matching x64 LLVM compilers and analyzer. `clang-tidy-win64` is an alias for this
 configuration, not a separate build tree. Existing lint diagnostics require a
 separate cleanup; the generated checks are not suppressed.
-Execution 1.0.2 also supplies GNU-style exception flags and omits `NOMINMAX`
-for clang-cl, blocking the Windows lint build. Those dependency fixes belong
-in stlab-execution.
+Execution 1.0.3 supplies frontend-aware exception flags and `NOMINMAX` for
+Windows builds, including clang-cl. STLab requires this release for those fixes.
 
 STLab retains its component test runners and their `stlab::pre_exit()` lifecycle.
 Public setup also adds independent header checks and an in-source test runner.

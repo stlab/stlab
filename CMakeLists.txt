@@ -60,7 +60,7 @@ add_library(stlab-core INTERFACE)
 add_library(stlab::stlab-core ALIAS stlab-core)
 
 # [DEPENDENCY] https://github.com/stlab/stlab-execution/releases
-set(STLAB_EXECUTION_VERSION 1.0.2)
+set(STLAB_EXECUTION_VERSION 1.0.3)
 CPMAddPackage("gh:stlab/stlab-execution@${STLAB_EXECUTION_VERSION}")
 # Backend selection belongs to execution. These resolved values are needed only by private tests.
 get_target_property(stlab_execution_imported stlab::execution IMPORTED)
