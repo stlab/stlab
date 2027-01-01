@@ -29,7 +29,7 @@ This library provides futures and channels, high-level abstractions for implemen
 
 Documentation for STLab-owned APIs is available on the [STLab home page](http://stlab.cc).
 
-API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html` (preset `doxygen` is an alias with output in `build/doxygen/html`). On GitHub Pages, it is published under `/doxygen/` next to the Jekyll blog site. See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
+API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html`. The `doxygen` preset aliases `stlab-docs`, retaining STLab's customized backend settings with output in `build/doxygen/html`. On GitHub Pages, it is published under `/doxygen/` next to the Jekyll blog site. See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
 
 Formulas in comments use Doxygen’s math markup (e.g. `\f$O(n)\f$` inline, `\f[` / `\f]` for display); HTML output enables **MathJax 3** so no LaTeX toolchain is required locally or in CI.
 
@@ -44,7 +44,7 @@ Release changelogs are listed in [CHANGES.md](CHANGES.md).
 
 ## Requirements
 
-- A standards-compliant C++17, C++20, or C++23 compiler
+- A standards-compliant C++20 or later compiler
 - **Building** the library requires CMake 3.24 or later; this repository's
   schema-8 presets require CMake 3.28 or later (execution's schema-5 presets use 3.24).
 - **Testing or developing** uses Ninja and doctest, fetched by CMake.
@@ -64,13 +64,24 @@ Futures, channels, await helpers, ready futures, serial queues, and general util
 remain STLab-owned. Independent inline namespaces preserve source-level names,
 not the C++ ABI of previously built clients.
 
+Node and generic tuple algorithms come from
+[stlab-algorithm](https://github.com/stlab/stlab-algorithm) 4.0.1. STLab requires C++20;
+the `debug-cpp17` preset name remains an alias for a C++20 build. See the
+[algorithm migration guide](https://github.com/stlab/stlab-algorithm/blob/v4.0.1/docs/migration.md)
+for replacements for the deprecated compatibility APIs.
+
+Forest containers and traversal algorithms come from
+[stlab-forest](https://github.com/stlab/stlab-forest) 4.0.1. Their public includes remain
+`<stlab/forest.hpp>` and `<stlab/forest_algorithms.hpp>`. Link `stlab::stlab` for these
+dependencies together, or `stlab::forest` for forest alone. Forest and algorithm use
+independent version namespaces; STLab does not copy their implementations.
+
 `stlab/config.hpp` includes `stlab/execution/config.hpp`. STLab owns only its release
 version/namespace and coroutine configuration; execution owns backend selection, export,
-and common feature macros. STLab uses stlab-execution 1.0.1 and cpp-library 5.6.0. Local CPM source
-overrides must use `:PATH` cache types on Windows.
+and common feature macros. Local CPM source overrides must use `:PATH` cache types
+on Windows.
 
-Installed consumers require stlab-execution 1.0.1 or later. To develop against local
-dependency checkouts, use generic developer overrides:
+To develop against local dependency checkouts, use generic developer overrides:
 
 ```powershell
 cmake --preset=debug-cpp20 -DCPM_cpp-library_SOURCE:PATH=<toolkit-checkout> -DCPM_stlab-execution_SOURCE:PATH=<execution-checkout>
@@ -85,8 +96,10 @@ find_package(stlab CONFIG REQUIRED)
 target_link_libraries(app PRIVATE stlab::stlab)
 ```
 
-Set `CMAKE_PREFIX_PATH` to the prefix containing both packages, or supply an
-independently installed execution prefix. Execution's README and local Doxygen
+Set `CMAKE_PREFIX_PATH` to the installation prefixes for STLab and its dependencies.
+You can use a shared prefix or separate prefixes. With `CPM_USE_LOCAL_PACKAGES=ON`,
+CPM shorthand declarations also try installed packages before fetching sources.
+Execution's README and local Doxygen
 build contain the lower-level contracts. The repository is public, but there is no
 published execution documentation site yet.
 
@@ -104,6 +117,37 @@ published execution documentation site yet.
 
 ### Configure
 
+For a debug build with tests, run the generated cpp-library presets:
+
+```bash
+cmake --preset=test
+cmake --build --preset=test
+ctest --preset=test
+```
+
+`CMakePresets.json`, `.clang-tidy`, and `.clang-format` belong to cpp-library.
+After updating its version, regenerate them with `cmake --preset=init` and
+`cmake --build --preset=init`. Keep STLab-specific presets in
+`cmake/StlabPresets.json`, loaded through `CMakeUserPresets.json`; do not edit the
+generated presets. Existing platform and sanitizer preset names remain available.
+The former customized `docs` and `install` presets are `stlab-docs` and
+`stlab-install`; `docs` and `install` use the upstream defaults.
+
+On Windows, run `cmake --fresh --preset=clang-tidy` from an x64 Visual Studio
+developer shell, then `cmake --build --preset=clang-tidy`. cpp-library selects
+matching x64 LLVM compilers and analyzer. `clang-tidy-win64` is an alias for this
+configuration, not a separate build tree. Existing lint diagnostics require a
+separate cleanup; the generated checks are not suppressed.
+Execution 1.0.3 supplies frontend-aware exception flags and `NOMINMAX` for
+Windows builds, including clang-cl. STLab requires this release for those fixes.
+
+STLab retains its component test runners and their `stlab::pre_exit()` lifecycle.
+Public setup also adds independent header checks and an in-source test runner.
+Build-tree presets do not enable STLab's installed-package tests.
+STLab's existing workflows remain authoritative; the additional generated
+`ci.yml` is ignored to avoid introducing a second CI and Pages deployment.
+The generated API redirect is excluded from the Jekyll website.
+
 Run CMake in the root directory of this project, setting `./build` as your build directory. The
 basis of your command will be
 
@@ -116,7 +160,7 @@ cmake -S . -B ../BUILD -DCMAKE_BUILD_TYPE=# SEE BELOW
 but there are other options you may need to append in order to be successful. Among them:
 
 - `-DCMAKE_BUILD_TYPE=`[**`Release`**|`Debug`] to build the given configuration (required unless you're using Visual Studio or another multi-config generator).
-- `-DCMAKE_CXX_STANDARD=`[`17`|**`20`**|`23`] to build with compliance to the given C++ standard.
+- `-DCMAKE_CXX_STANDARD=`[**`20`**|`23`] to build with compliance to the given C++ standard.
 - `-DBUILD_TESTING=`[`ON`, `OFF`] turn off if you intend to build, but not test, this library.
 
 STLab and execution configuration options (backend options are resolved only by execution):
@@ -131,8 +175,8 @@ STLab and execution configuration options (backend options are resolved only by 
   from source, including execution on Windows. Execution derives its DLL import/export
   configuration from its actual library type; no execution-specific linkage option is needed.
   The former `STLAB_EXECUTION_SHARED` and `STLAB_CORE_SHARED` CMake options are no longer used.
-- `-DSTLAB_INSTALL=`[`ON`, `OFF`] controls STLab installation, independently of
-  `STLAB_EXECUTION_INSTALL`. Enable both when installing both packages from this source build.
+- `-DSTLAB_INSTALL=`[`ON`, `OFF`] controls installation of STLab itself, not its
+  dependencies. Install dependency packages separately.
 
 An installed execution package retains the linkage selected by the developer who built it.
 Client libraries link its exported `stlab::execution` target without choosing or changing
@@ -169,7 +213,7 @@ A typical invocation might look like this:
 
 ```
 
-cmake -S . -B ../BUILD -GNinja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake -S . -B ../BUILD -GNinja -DCMAKE_CXX_STANDARD=20 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 ```
 
@@ -178,7 +222,7 @@ If you organize the build directory into subdirectories you can support multiple
 ```
 
 rm -rf ../builds/portable
-cmake -S . -B ../builds/portable -GXcode -DCMAKE_CXX_STANDARD=17 -DBUILD_TESTING=ON -DSTLAB_TASK_SYSTEM=portable -DCMAKE_OSX_DEPLOYMENT_TARGET=macosx14.4
+cmake -S . -B ../builds/portable -GXcode -DCMAKE_CXX_STANDARD=20 -DBUILD_TESTING=ON -DSTLAB_TASK_SYSTEM=portable -DCMAKE_OSX_DEPLOYMENT_TARGET=macosx14.4
 
 ```
 
@@ -194,23 +238,41 @@ cmake --build .
 
 #### Installation (optional)
 
-Installation is optional and typically not required when using CPM. If you need to install the library (e.g., for system-wide deployment or use with a package manager):
+Installation is optional when using CPM. To provide STLab as an installed CMake
+package, first install its prerequisites through a package manager or their own
+installation procedures:
+
+- [stlab-execution](https://github.com/stlab/stlab-execution)
+- [stlab-copy-on-write](https://github.com/stlab/stlab-copy-on-write)
+- [stlab-enum-ops](https://github.com/stlab/stlab-enum-ops)
+- [stlab-algorithm](https://github.com/stlab/stlab-algorithm) 4.0.1
+- [stlab-forest](https://github.com/stlab/stlab-forest) 4.0.1
+
+Then configure, build, and install STLab:
 
 ```bash
-# Build and install to default system location
-cmake --preset=install -DSTLAB_INSTALL=ON -DSTLAB_EXECUTION_INSTALL=ON
+cmake --preset=install -DSTLAB_INSTALL=ON \
+  "-DCMAKE_PREFIX_PATH=DEPENDENCY_PREFIX"
 cmake --build --preset=install
-cmake --install build/install
-
-# Install to custom prefix
-cmake --install build/install --prefix /opt/mylib
+cmake --install build/install --prefix INSTALL_PREFIX
 ```
 
-The `install` preset enables `CPM_USE_LOCAL_PACKAGES`, which verifies your generated Config.cmake works correctly. See the [CPM.cmake documentation](https://github.com/cpm-cmake/CPM.cmake#cpm_use_local_packages) for more about using installed packages.
+Replace `DEPENDENCY_PREFIX` with the prerequisites' installation prefix, or a
+semicolon-separated list of prefixes. Replace `INSTALL_PREFIX` with your desired
+STLab installation directory. Omit `--prefix INSTALL_PREFIX` to use CMake's
+configured installation prefix.
 
-The installed `stlabConfig.cmake` resolves `stlab-execution` before loading `stlabTargets`.
+The `install` preset enables `CPM_USE_LOCAL_PACKAGES`: CPM tries installed
+dependencies before fetching sources. Fetching a dependency does not install it.
+STLab respects CPM shorthand's `EXCLUDE_FROM_ALL` and does not install dependencies
+as part of its own installation.
+
+The installed `stlabConfig.cmake` finds its prerequisites before loading `stlabTargets`.
 It exports `stlab::stlab` and the INTERFACE `stlab::stlab-core` compatibility target. STLab and
 execution have disjoint installed header sets and independent package versions.
+To verify the installation, configure and build your consumer using
+`find_package(stlab CONFIG REQUIRED)` with `CMAKE_PREFIX_PATH` containing both the
+STLab and prerequisite installation prefixes.
 
 ## Testing
 
@@ -242,7 +304,7 @@ ctest --preset=debug-cpp20 -R "^stlab.config.execution_coexistence$" --output-on
 
 Configure again with `-DSTLAB_CONFIG_TESTS=OFF` to disable it.
 
-It independently builds execution in C++17/20 and STLab in C++17/20 with
+It independently builds execution in C++17/20 and STLab in C++20 with
 `STLAB_NO_STD_COROUTINES=ON/OFF`, then compiles both configuration include orders
 and the future API with warnings as errors. Only STLab defines the coroutine
 macro; execution's headers also compile in C++17 regardless of its build standard.

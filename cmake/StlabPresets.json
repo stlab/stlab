@@ -1,0 +1,351 @@
+{
+    "version": 8,
+    "include": ["../CMakePresets.json"],
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 28,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+            }
+        },
+        {
+            "name": "base-cpp20",
+            "hidden": true,
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_CXX_STANDARD": "20"
+            }
+        },
+        {
+            "name": "base-cpp17",
+            "hidden": true,
+            "inherits": "base-cpp20"
+        },
+        {
+            "name": "base-sanitizer",
+            "hidden": true,
+            "inherits": "base-cpp20",
+            "cacheVariables": {
+                "CMAKE_CXX_FLAGS": "-fsanitize=thread -fsanitize=undefined",
+                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread -fsanitize=undefined"
+            }
+        },
+        {
+            "name": "debug-cpp20",
+            "description": "Debug build with C++20",
+            "inherits": "base-cpp20"
+        },
+        {
+            "name": "test-packages",
+            "inherits": "debug-cpp20",
+            "cacheVariables": { "STLAB_PACKAGE_TESTS": "ON", "BUILD_SHARED_LIBS": "OFF" }
+        },
+        {
+            "name": "test-packages-shared",
+            "inherits": "test-packages",
+            "cacheVariables": { "BUILD_SHARED_LIBS": "ON" }
+        },
+        {
+            "name": "test-packages-portable-shared",
+            "inherits": "test-packages-shared",
+            "cacheVariables": { "STLAB_TASK_SYSTEM": "portable" }
+        },
+        {
+            "name": "debug-cpp17",
+            "description": "Legacy preset name for a C++20 debug build",
+            "inherits": "base-cpp17"
+        },
+        {
+            "name": "debug-emscripten",
+            "inherits": "base-cpp20",
+            "toolchainFile": "${sourceDir}/cmake/Platform/Emscripten-STLab.cmake"
+        },
+        {
+            "name": "debug-emscripten-threadless",
+            "inherits": "debug-emscripten",
+            "cacheVariables": {
+                "STLAB_EMSCRIPTEN_PTHREADS": "OFF"
+            }
+        },
+        {
+            "name": "debug-sanitizer",
+            "description": "Debug build with thread and undefined behavior sanitizers",
+            "inherits": "base-sanitizer"
+        },
+        {
+            "name": "debug-portable",
+            "description": "Debug build with portable task system",
+            "inherits": "base-cpp20",
+            "cacheVariables": {
+                "STLAB_TASK_SYSTEM": "portable"
+            }
+        },
+        {
+            "name": "debug-portable-main",
+            "description": "Debug build with the portable main executor",
+            "inherits": "base-cpp20",
+            "cacheVariables": {
+                "STLAB_MAIN_EXECUTOR": "portable"
+            }
+        },
+        {
+            "name": "debug-portable-sanitizer",
+            "description": "Debug build with portable task system and TSan+UBSan",
+            "inherits": "base-sanitizer",
+            "cacheVariables": {
+                "STLAB_TASK_SYSTEM": "portable"
+            }
+        },
+        {
+            "name": "debug-asan",
+            "description": "Debug build with address sanitizer",
+            "inherits": "base-cpp20",
+            "cacheVariables": {
+                "STLAB_SANITIZER": "address"
+            }
+        },
+        {
+            "name": "debug-clang-libcxx",
+            "description": "Debug build with Clang and libc++ (Linux)",
+            "inherits": "base-cpp20",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_CXX_COMPILER": "clang++",
+                "CMAKE_CXX_FLAGS": "-stdlib=libc++",
+                "CMAKE_EXE_LINKER_FLAGS": "-stdlib=libc++"
+            }
+        },
+        {
+            "name": "debug-clang-libcxx-sanitizer",
+            "description": "Debug build with Clang, libc++, and UBSan+TSan (Linux)",
+            "inherits": "debug-clang-libcxx",
+            "cacheVariables": {
+                "CMAKE_CXX_FLAGS": "-stdlib=libc++ -fsanitize=thread -fsanitize=undefined",
+                "CMAKE_EXE_LINKER_FLAGS": "-stdlib=libc++ -fsanitize=thread -fsanitize=undefined"
+            }
+        },
+        {
+            "name": "xcode-debug",
+            "description": "Debug build using Xcode",
+            "generator": "Xcode",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_CXX_STANDARD": "20",
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "xcode-debug-portable",
+            "description": "Debug build using Xcode with portable task system",
+            "inherits": "xcode-debug",
+            "cacheVariables": {
+                "STLAB_TASK_SYSTEM": "portable"
+            }
+        },
+        {
+            "name": "stlab-docs",
+            "description": "Doxygen API reference with STLab backend settings; cmake --build --preset stlab-docs",
+            "inherits": "base-cpp20",
+            "cacheVariables": {
+                "BUILD_TESTING": "OFF",
+                "BUILD_DOCS": "ON",
+                "STLAB_DOXYGEN_RELAXED_WARNINGS": "ON",
+                "STLAB_MAIN_EXECUTOR": "portable",
+                "STLAB_NO_STD_COROUTINES": "ON",
+                "STLAB_TASK_SYSTEM": "portable",
+                "STLAB_THREAD_SYSTEM": "pthread",
+                "stlab.coverage": "OFF"
+            }
+        },
+        {
+            "name": "doxygen",
+            "description": "Alias for stlab-docs with output in build/doxygen/html",
+            "inherits": "stlab-docs",
+            "binaryDir": "${sourceDir}/build/doxygen"
+        },
+        {
+            "name": "clang-tidy-win64",
+            "description": "Windows alias for upstream matched x64 LLVM lint configuration; run from an x64 Visual Studio developer shell.",
+            "inherits": "clang-tidy",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "clang-tidy-fix",
+            "description": "Run clang-tidy with auto-fix",
+            "inherits": "clang-tidy",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CPP_LIBRARY_CXX_CLANG_TIDY": "clang-tidy;--fix"
+            }
+        },
+        {
+            "name": "include-what-you-use",
+            "description": "Run include-what-you-use analysis",
+            "inherits": "base-cpp20",
+            "cacheVariables": {
+                "CMAKE_CXX_INCLUDE_WHAT_YOU_USE": "include-what-you-use;-Xiwyu;--mapping_file=/usr/local/Cellar/include-what-you-use/0.23/libexec/share/include-what-you-use/boost-all.imp"
+            }
+        },
+        {
+            "name": "stlab-install",
+            "description": "Release build for installation with CPM_USE_LOCAL_PACKAGES enabled",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_CXX_STANDARD": "20",
+                "BUILD_TESTING": "OFF",
+                "CPM_USE_LOCAL_PACKAGES": "ON",
+                "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "stlab-install", "configurePreset": "stlab-install" },
+        { "name": "test-packages", "configurePreset": "test-packages" },
+        { "name": "test-packages-shared", "configurePreset": "test-packages-shared" },
+        { "name": "test-packages-portable-shared", "configurePreset": "test-packages-portable-shared" },
+        {
+            "name": "debug-emscripten",
+            "configurePreset": "debug-emscripten"
+        },
+        {
+            "name": "debug-emscripten-threadless",
+            "configurePreset": "debug-emscripten-threadless"
+        },
+        {
+            "name": "debug-cpp20",
+            "configurePreset": "debug-cpp20"
+        },
+        {
+            "name": "debug-cpp17",
+            "configurePreset": "debug-cpp17"
+        },
+        {
+            "name": "debug-sanitizer",
+            "configurePreset": "debug-sanitizer"
+        },
+        {
+            "name": "debug-portable",
+            "configurePreset": "debug-portable"
+        },
+        {
+            "name": "debug-portable-main",
+            "configurePreset": "debug-portable-main"
+        },
+        {
+            "name": "debug-portable-sanitizer",
+            "configurePreset": "debug-portable-sanitizer"
+        },
+        {
+            "name": "debug-asan",
+            "configurePreset": "debug-asan"
+        },
+        {
+            "name": "debug-clang-libcxx",
+            "configurePreset": "debug-clang-libcxx"
+        },
+        {
+            "name": "debug-clang-libcxx-sanitizer",
+            "configurePreset": "debug-clang-libcxx-sanitizer"
+        },
+        {
+            "name": "clang-tidy-fix",
+            "configurePreset": "clang-tidy-fix",
+            "jobs": 1
+        },
+        {
+            "name": "clang-tidy-win64",
+            "configurePreset": "clang-tidy-win64",
+            "description": "Build with 64-bit clang-tidy on Windows (avoids crash)"
+        },
+        {
+            "name": "include-what-you-use",
+            "configurePreset": "include-what-you-use",
+            "jobs": 1
+        },
+        {
+            "name": "stlab-docs",
+            "configurePreset": "stlab-docs",
+            "targets": ["docs"]
+        },
+        {
+            "name": "doxygen",
+            "configurePreset": "doxygen",
+            "targets": ["docs"]
+        }
+    ],
+    "testPresets": [
+        { "name": "test-packages", "configurePreset": "test-packages",
+          "filter": { "include": { "name": "^stlab.package.roundtrip$" } },
+          "output": { "outputOnFailure": true } },
+        { "name": "test-packages-shared", "configurePreset": "test-packages-shared",
+          "filter": { "include": { "name": "^stlab.package.roundtrip$" } },
+          "output": { "outputOnFailure": true } },
+        { "name": "test-packages-portable-shared", "configurePreset": "test-packages-portable-shared",
+          "filter": { "include": { "name": "^stlab.package.roundtrip$" } },
+          "output": { "outputOnFailure": true } },
+        {
+            "name": "debug-emscripten",
+            "configurePreset": "debug-emscripten",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "debug-emscripten-threadless",
+            "configurePreset": "debug-emscripten-threadless",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "debug-cpp20",
+            "description": "Run tests with debug-cpp20 build",
+            "configurePreset": "debug-cpp20"
+        },
+        {
+            "name": "debug-portable-main",
+            "description": "Run tests with the portable main executor",
+            "configurePreset": "debug-portable-main"
+        },
+        {
+            "name": "debug-sanitizer-verbose",
+            "description": "Run tests with sanitizers and verbose output",
+            "configurePreset": "debug-sanitizer",
+            "output": {
+                "verbosity": "verbose"
+            }
+        },
+        {
+            "name": "debug-asan",
+            "description": "Run tests with address sanitizer build",
+            "configurePreset": "debug-asan"
+        },
+        {
+            "name": "debug-clang-libcxx",
+            "description": "Run tests with Clang + libc++ build",
+            "configurePreset": "debug-clang-libcxx"
+        },
+        {
+            "name": "debug-clang-libcxx-sanitizer",
+            "description": "Run tests with Clang + libc++ + UBSan/TSan build",
+            "configurePreset": "debug-clang-libcxx-sanitizer"
+        }
+    ]
+}

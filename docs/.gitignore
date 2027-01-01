@@ -6,3 +6,4 @@ build/
 boost/
 boost.tgz
 *.bbprojectsettings
+/index.html
