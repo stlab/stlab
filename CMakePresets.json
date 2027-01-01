@@ -1,367 +1,112 @@
 {
-    "version": 8,
-    "cmakeMinimumRequired": {
-        "major": 3,
-        "minor": 28,
-        "patch": 0
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "Default Configuration",
+      "description": "Default configuration for building the library",
+      "binaryDir": "${sourceDir}/build/default",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "STLAB_INSTALL": "OFF",
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+      }
     },
-    "configurePresets": [
-        {
-            "name": "base",
-            "hidden": true,
-            "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build/${presetName}",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
-            }
-        },
-        {
-            "name": "base-cpp20",
-            "hidden": true,
-            "inherits": "base",
-            "cacheVariables": {
-                "CMAKE_CXX_STANDARD": "20"
-            }
-        },
-        {
-            "name": "base-cpp17",
-            "hidden": true,
-            "inherits": "base",
-            "cacheVariables": {
-                "CMAKE_CXX_STANDARD": "17"
-            }
-        },
-        {
-            "name": "base-sanitizer",
-            "hidden": true,
-            "inherits": "base-cpp20",
-            "cacheVariables": {
-                "CMAKE_CXX_FLAGS": "-fsanitize=thread -fsanitize=undefined",
-                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread -fsanitize=undefined"
-            }
-        },
-        {
-            "name": "debug-cpp20",
-            "description": "Debug build with C++20",
-            "inherits": "base-cpp20"
-        },
-        {
-            "name": "test-packages",
-            "inherits": "debug-cpp20",
-            "cacheVariables": { "STLAB_PACKAGE_TESTS": "ON", "BUILD_SHARED_LIBS": "OFF" }
-        },
-        {
-            "name": "test-packages-shared",
-            "inherits": "test-packages",
-            "cacheVariables": { "BUILD_SHARED_LIBS": "ON" }
-        },
-        {
-            "name": "test-packages-portable-shared",
-            "inherits": "test-packages-shared",
-            "cacheVariables": { "STLAB_TASK_SYSTEM": "portable" }
-        },
-        {
-            "name": "debug-cpp17",
-            "description": "Debug build with C++17",
-            "inherits": "base-cpp17"
-        },
-        {
-            "name": "debug-emscripten",
-            "inherits": "base-cpp20",
-            "toolchainFile": "${sourceDir}/cmake/Platform/Emscripten-STLab.cmake"
-        },
-        {
-            "name": "debug-emscripten-threadless",
-            "inherits": "debug-emscripten",
-            "cacheVariables": {
-                "STLAB_EMSCRIPTEN_PTHREADS": "OFF"
-            }
-        },
-        {
-            "name": "debug-sanitizer",
-            "description": "Debug build with thread and undefined behavior sanitizers",
-            "inherits": "base-sanitizer"
-        },
-        {
-            "name": "debug-portable",
-            "description": "Debug build with portable task system",
-            "inherits": "base-cpp20",
-            "cacheVariables": {
-                "STLAB_TASK_SYSTEM": "portable"
-            }
-        },
-        {
-            "name": "debug-portable-main",
-            "description": "Debug build with the portable main executor",
-            "inherits": "base-cpp20",
-            "cacheVariables": {
-                "STLAB_MAIN_EXECUTOR": "portable"
-            }
-        },
-        {
-            "name": "debug-portable-sanitizer",
-            "description": "Debug build with portable task system and TSan+UBSan",
-            "inherits": "base-sanitizer",
-            "cacheVariables": {
-                "STLAB_TASK_SYSTEM": "portable"
-            }
-        },
-        {
-            "name": "debug-asan",
-            "description": "Debug build with address sanitizer",
-            "inherits": "base-cpp20",
-            "cacheVariables": {
-                "STLAB_SANITIZER": "address"
-            }
-        },
-        {
-            "name": "debug-clang-libcxx",
-            "description": "Debug build with Clang and libc++ (Linux)",
-            "inherits": "base-cpp20",
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Linux"
-            },
-            "cacheVariables": {
-                "CMAKE_C_COMPILER": "clang",
-                "CMAKE_CXX_COMPILER": "clang++",
-                "CMAKE_CXX_FLAGS": "-stdlib=libc++",
-                "CMAKE_EXE_LINKER_FLAGS": "-stdlib=libc++"
-            }
-        },
-        {
-            "name": "debug-clang-libcxx-sanitizer",
-            "description": "Debug build with Clang, libc++, and UBSan+TSan (Linux)",
-            "inherits": "debug-clang-libcxx",
-            "cacheVariables": {
-                "CMAKE_CXX_FLAGS": "-stdlib=libc++ -fsanitize=thread -fsanitize=undefined",
-                "CMAKE_EXE_LINKER_FLAGS": "-stdlib=libc++ -fsanitize=thread -fsanitize=undefined"
-            }
-        },
-        {
-            "name": "xcode-debug",
-            "description": "Debug build using Xcode",
-            "generator": "Xcode",
-            "binaryDir": "${sourceDir}/build/${presetName}",
-            "cacheVariables": {
-                "CMAKE_CXX_STANDARD": "20",
-                "CMAKE_BUILD_TYPE": "Debug"
-            }
-        },
-        {
-            "name": "xcode-debug-portable",
-            "description": "Debug build using Xcode with portable task system",
-            "inherits": "xcode-debug",
-            "cacheVariables": {
-                "STLAB_TASK_SYSTEM": "portable"
-            }
-        },
-        {
-            "name": "docs",
-            "description": "Doxygen API reference (cpp-library docs preset); cmake --build --preset docs",
-            "inherits": "base-cpp20",
-            "cacheVariables": {
-                "BUILD_TESTING": "OFF",
-                "BUILD_DOCS": "ON",
-                "STLAB_DOXYGEN_RELAXED_WARNINGS": "ON",
-                "STLAB_MAIN_EXECUTOR": "portable",
-                "STLAB_NO_STD_COROUTINES": "ON",
-                "STLAB_TASK_SYSTEM": "portable",
-                "STLAB_THREAD_SYSTEM": "pthread",
-                "stlab.coverage": "OFF"
-            }
-        },
-        {
-            "name": "doxygen",
-            "description": "Alias for docs preset (same as cpp-library BUILD_DOCS flow)",
-            "inherits": "docs",
-            "binaryDir": "${sourceDir}/build/doxygen"
-        },
-        {
-            "name": "clang-tidy",
-            "description": "Run clang-tidy without fixes. On Windows with MSVC, the 32-bit clang-tidy can crash (0xC0000005); use clang-tidy-win64 or set CMAKE_CXX_CLANG_TIDY to your VC/Tools/Llvm/x64/bin/clang-tidy.exe",
-            "inherits": "base-cpp17",
-            "cacheVariables": {
-                "CMAKE_CXX_CLANG_TIDY": "clang-tidy;--extra-arg=-std=c++17"
-            }
-        },
-        {
-            "name": "clang-tidy-win64",
-            "description": "Run clang-tidy using 64-bit LLVM (avoids Windows crash). Requires VCINSTALLDIR (set when Cursor is launched from a Visual Studio developer prompt).",
-            "inherits": "clang-tidy",
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Windows"
-            },
-            "cacheVariables": {
-                "CMAKE_CXX_CLANG_TIDY": "$env{VCINSTALLDIR}Tools/Llvm/x64/bin/clang-tidy.exe;--extra-arg=/std:c++17;--extra-arg=/EHsc"
-            }
-        },
-        {
-            "name": "clang-tidy-fix",
-            "description": "Run clang-tidy with auto-fix",
-            "inherits": "clang-tidy",
-            "cacheVariables": {
-                "CMAKE_CXX_CLANG_TIDY": "clang-tidy;--extra-arg=-std=c++17;--fix"
-            }
-        },
-        {
-            "name": "include-what-you-use",
-            "description": "Run include-what-you-use analysis",
-            "inherits": "base-cpp17",
-            "cacheVariables": {
-                "CMAKE_CXX_INCLUDE_WHAT_YOU_USE": "include-what-you-use;-Xiwyu;--mapping_file=/usr/local/Cellar/include-what-you-use/0.23/libexec/share/include-what-you-use/boost-all.imp"
-            }
-        },
-        {
-            "name": "install",
-            "description": "Release build for installation with CPM_USE_LOCAL_PACKAGES enabled",
-            "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build/${presetName}",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release",
-                "CMAKE_CXX_STANDARD": "20",
-                "BUILD_TESTING": "OFF",
-                "CPM_USE_LOCAL_PACKAGES": "ON",
-                "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
-            }
-        }
-    ],
-    "buildPresets": [
-        { "name": "install", "configurePreset": "install" },
-        { "name": "test-packages", "configurePreset": "test-packages" },
-        { "name": "test-packages-shared", "configurePreset": "test-packages-shared" },
-        { "name": "test-packages-portable-shared", "configurePreset": "test-packages-portable-shared" },
-        {
-            "name": "debug-emscripten",
-            "configurePreset": "debug-emscripten"
-        },
-        {
-            "name": "debug-emscripten-threadless",
-            "configurePreset": "debug-emscripten-threadless"
-        },
-        {
-            "name": "debug-cpp20",
-            "configurePreset": "debug-cpp20"
-        },
-        {
-            "name": "debug-cpp17",
-            "configurePreset": "debug-cpp17"
-        },
-        {
-            "name": "debug-sanitizer",
-            "configurePreset": "debug-sanitizer"
-        },
-        {
-            "name": "debug-portable",
-            "configurePreset": "debug-portable"
-        },
-        {
-            "name": "debug-portable-main",
-            "configurePreset": "debug-portable-main"
-        },
-        {
-            "name": "debug-portable-sanitizer",
-            "configurePreset": "debug-portable-sanitizer"
-        },
-        {
-            "name": "debug-asan",
-            "configurePreset": "debug-asan"
-        },
-        {
-            "name": "debug-clang-libcxx",
-            "configurePreset": "debug-clang-libcxx"
-        },
-        {
-            "name": "debug-clang-libcxx-sanitizer",
-            "configurePreset": "debug-clang-libcxx-sanitizer"
-        },
-        {
-            "name": "clang-tidy-fix",
-            "configurePreset": "clang-tidy-fix",
-            "jobs": 1
-        },
-        {
-            "name": "clang-tidy",
-            "configurePreset": "clang-tidy"
-        },
-        {
-            "name": "clang-tidy-win64",
-            "configurePreset": "clang-tidy-win64",
-            "description": "Build with 64-bit clang-tidy on Windows (avoids crash)"
-        },
-        {
-            "name": "include-what-you-use",
-            "configurePreset": "include-what-you-use",
-            "jobs": 1
-        },
-        {
-            "name": "docs",
-            "configurePreset": "docs",
-            "targets": ["docs"]
-        },
-        {
-            "name": "doxygen",
-            "configurePreset": "doxygen",
-            "targets": ["docs"]
-        }
-    ],
-    "testPresets": [
-        { "name": "test-packages", "configurePreset": "test-packages",
-          "filter": { "include": { "name": "^stlab.package.roundtrip$" } },
-          "output": { "outputOnFailure": true } },
-        { "name": "test-packages-shared", "configurePreset": "test-packages-shared",
-          "filter": { "include": { "name": "^stlab.package.roundtrip$" } },
-          "output": { "outputOnFailure": true } },
-        { "name": "test-packages-portable-shared", "configurePreset": "test-packages-portable-shared",
-          "filter": { "include": { "name": "^stlab.package.roundtrip$" } },
-          "output": { "outputOnFailure": true } },
-        {
-            "name": "debug-emscripten",
-            "configurePreset": "debug-emscripten",
-            "output": { "outputOnFailure": true }
-        },
-        {
-            "name": "debug-emscripten-threadless",
-            "configurePreset": "debug-emscripten-threadless",
-            "output": { "outputOnFailure": true }
-        },
-        {
-            "name": "debug-cpp20",
-            "description": "Run tests with debug-cpp20 build",
-            "configurePreset": "debug-cpp20"
-        },
-        {
-            "name": "debug-portable-main",
-            "description": "Run tests with the portable main executor",
-            "configurePreset": "debug-portable-main"
-        },
-        {
-            "name": "debug-sanitizer-verbose",
-            "description": "Run tests with sanitizers and verbose output",
-            "configurePreset": "debug-sanitizer",
-            "output": {
-                "verbosity": "verbose"
-            }
-        },
-        {
-            "name": "debug-asan",
-            "description": "Run tests with address sanitizer build",
-            "configurePreset": "debug-asan"
-        },
-        {
-            "name": "debug-clang-libcxx",
-            "description": "Run tests with Clang + libc++ build",
-            "configurePreset": "debug-clang-libcxx"
-        },
-        {
-            "name": "debug-clang-libcxx-sanitizer",
-            "description": "Run tests with Clang + libc++ + UBSan/TSan build",
-            "configurePreset": "debug-clang-libcxx-sanitizer"
-        }
-    ]
+    {
+      "name": "test",
+      "displayName": "Test Configuration",
+      "description": "Configuration for building and running tests",
+      "binaryDir": "${sourceDir}/build/test",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "STLAB_INSTALL": "OFF",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+      }
+    },
+    {
+      "name": "docs",
+      "displayName": "Documentation Configuration",
+      "description": "Configuration for building documentation",
+      "binaryDir": "${sourceDir}/build/docs",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "STLAB_INSTALL": "OFF",
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "OFF",
+        "BUILD_DOCS": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+      }
+    },
+    {
+      "name": "clang-tidy",
+      "displayName": "Clang-Tidy Configuration",
+      "description": "Configuration for running clang-tidy static analysis",
+      "binaryDir": "${sourceDir}/build/clang-tidy",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "STLAB_INSTALL": "OFF",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CPP_LIBRARY_LINT_PRESET": "ON",
+        "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+      }
+    },
+    {
+      "name": "init",
+      "displayName": "Initialize Templates",
+      "description": "Force regeneration of template files (CMakePresets.json, CI, etc.)",
+      "binaryDir": "${sourceDir}/build/init",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "STLAB_INSTALL": "OFF",
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CPP_LIBRARY_FORCE_INIT": "ON",
+        "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+      }
+    },
+    {
+      "name": "install",
+      "displayName": "Install Configuration",
+      "description": "Release build for installation, preferring locally installed dependencies before fetching",
+      "binaryDir": "${sourceDir}/build/install",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "STLAB_INSTALL": "ON",
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CPM_USE_LOCAL_PACKAGES": "ON",
+        "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "default", "displayName": "Default Build", "configurePreset": "default" },
+    { "name": "test", "displayName": "Build Tests", "configurePreset": "test" },
+    { "name": "docs", "displayName": "Build Docs", "configurePreset": "docs", "targets": "docs" },
+    { "name": "clang-tidy", "displayName": "Build with Clang-Tidy", "configurePreset": "clang-tidy" },
+    { "name": "init", "displayName": "Initialize Templates", "configurePreset": "init" },
+    { "name": "install", "displayName": "Build for Installation", "configurePreset": "install" }
+  ],
+  "testPresets": [
+    { "name": "test", "displayName": "Run All Tests", "configurePreset": "test", "output": { "outputOnFailure": true } },
+    { "name": "clang-tidy", "displayName": "Run Tests with Clang-Tidy", "configurePreset": "clang-tidy", "output": { "outputOnFailure": true } },
+    { "name": "init", "displayName": "Initialize Templates", "configurePreset": "init", "output": { "outputOnFailure": true } }
+  ]
 }

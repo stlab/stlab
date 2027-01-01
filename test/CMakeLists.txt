@@ -20,12 +20,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten" AND NOT STLAB_EMSCRIPTEN_PTHREADS)
   add_executable(stlab.test.cooperative_shutdown cooperative_shutdown_test.cpp
     main_executor_test_host.hpp)
   target_link_libraries(stlab.test.cooperative_shutdown PRIVATE stlab::stlab)
+  cpp_library_apply_development_policy(TARGET stlab.test.cooperative_shutdown OWNER stlab)
   add_test(NAME stlab.test.cooperative_shutdown_future_chain
     COMMAND stlab.test.cooperative_shutdown future_chain)
   set_tests_properties(stlab.test.cooperative_shutdown_future_chain PROPERTIES TIMEOUT 60)
 
   add_executable(stlab.test.emscripten_cooperative emscripten_cooperative_test.cpp)
   target_link_libraries(stlab.test.emscripten_cooperative PRIVATE stlab::stlab)
+  cpp_library_apply_development_policy(TARGET stlab.test.emscripten_cooperative OWNER stlab)
   add_test(NAME stlab.test.emscripten_cooperative COMMAND stlab.test.emscripten_cooperative)
   if(NOT STLAB_NO_STD_COROUTINES)
     add_test(NAME stlab.test.emscripten_coroutine
@@ -47,6 +49,7 @@ endif()
 
 add_executable(stlab.test.execution_dependency execution_dependency_test.cpp)
 target_link_libraries(stlab.test.execution_dependency PRIVATE stlab::stlab)
+cpp_library_apply_development_policy(TARGET stlab.test.execution_dependency OWNER stlab)
 add_test(NAME stlab.test.execution_dependency COMMAND stlab.test.execution_dependency)
 set_tests_properties(stlab.test.execution_dependency PROPERTIES TIMEOUT 60)
 stlab_copy_runtime_dlls(stlab.test.execution_dependency)
@@ -77,6 +80,7 @@ if(STLAB_CONFIG_TESTS AND NOT CMAKE_CROSSCOMPILING AND NOT stlab_execution_impor
       "-DEXECUTION_SOURCE:PATH=${stlab_execution_source}"
       "-DTOOLKIT_SOURCE:PATH=${cpp-library_SOURCE_DIR}"
       "-DTEST_BINARY:PATH=${CMAKE_CURRENT_BINARY_DIR}/execution_coexistence"
+      "-DALGORITHM_INCLUDES=$<TARGET_GENEX_EVAL:stlab::algorithm,$<TARGET_PROPERTY:stlab::algorithm,INTERFACE_INCLUDE_DIRECTORIES>>"
       "-DTEST_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}"
       "-DTEST_MSVC:BOOL=${MSVC}"
       "-DTEST_GENERATOR=${CMAKE_GENERATOR}"
@@ -126,7 +130,15 @@ add_executable(stlab.test.task task_test.cpp main.cpp)
 add_executable(stlab.test.tuple tuple_test.cpp main.cpp)
 add_executable(stlab.test.traits traits_test.cpp main.cpp)
 add_executable(stlab.test.forest forest_test.cpp main.cpp)
+add_executable(stlab.test.reverse reverse_test.cpp reverse_compatibility_test.cpp main.cpp)
 add_executable(stlab.test.utility utility_test.cpp main.cpp)
+
+# These targets intentionally verify deprecated compatibility APIs.
+foreach(component IN ITEMS tuple_algorithm forest reverse)
+  target_compile_options(stlab.test.${component} PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/wd4996>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wno-deprecated-declarations>)
+endforeach()
 
 # Disable GCC's existing false positive; see github.com/stlab/stlab/issues/438.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "11")
@@ -134,12 +146,14 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_G
 endif()
 
 foreach(component IN ITEMS channel executor future serial_queue system_timer tuple_algorithm
-    cow task tuple traits forest utility)
+    cow task tuple traits forest reverse utility)
   set(target stlab.test.${component})
-  if(NOT component STREQUAL "forest" AND NOT component STREQUAL "utility")
+  if(NOT component STREQUAL "forest" AND NOT component STREQUAL "reverse" AND
+      NOT component STREQUAL "utility")
     target_compile_definitions(${target} PRIVATE STLAB_UNIT_TEST)
   endif()
   target_link_libraries(${target} PUBLIC stlab::testing)
+  cpp_library_apply_development_policy(TARGET ${target} OWNER stlab)
   add_test(NAME ${target} COMMAND ${target})
   stlab_copy_runtime_dlls(${target})
 endforeach()
@@ -150,6 +164,7 @@ if(WIN32 AND stlab_execution_type STREQUAL "SHARED_LIBRARY" AND
   add_executable(stlab.test.portable_shared_smoke portable_shared_smoke_test.cpp main.cpp)
   target_compile_definitions(stlab.test.portable_shared_smoke PRIVATE STLAB_UNIT_TEST)
   target_link_libraries(stlab.test.portable_shared_smoke PUBLIC stlab::testing)
+  cpp_library_apply_development_policy(TARGET stlab.test.portable_shared_smoke OWNER stlab)
   add_test(NAME stlab.test.portable_shared_smoke COMMAND stlab.test.portable_shared_smoke)
   stlab_copy_runtime_dlls(stlab.test.portable_shared_smoke)
 endif()

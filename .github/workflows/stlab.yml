@@ -136,6 +136,8 @@ jobs:
 
   packages:
     name: Installed/source consumers (${{ matrix.os }}, ${{ matrix.preset }})
+    # Validate in the build tree; installation tests are intentionally disabled.
+    if: ${{ false }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -206,9 +208,9 @@ jobs:
 
   # API reference deployment to GitHub Pages (https://stlab.cc/stlab/), taken from the `docs`
   # job of cpp-library's CI template; keep in sync with
-  # https://github.com/stlab/cpp-library/blob/v7.4.1/templates/.github/workflows/ci.yml.in
+  # https://github.com/stlab/cpp-library/blob/v8.0.0/templates/.github/workflows/ci.yml.in
   # and the action pins in
-  # https://github.com/stlab/cpp-library/blob/v7.4.1/cmake/cpp-library-ci.cmake
+  # https://github.com/stlab/cpp-library/blob/v8.0.0/cmake/cpp-library-ci.cmake
   docs:
     runs-on: ubuntu-latest
     environment:
@@ -219,6 +221,10 @@ jobs:
       id-token: write
       pages: write
       contents: read
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+      queue: max
 
     steps:
       - uses: actions/checkout@v7

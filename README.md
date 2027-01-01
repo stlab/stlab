@@ -29,7 +29,7 @@ This library provides futures and channels, high-level abstractions for implemen
 
 The [API reference](https://stlab.cc/stlab/) documents STLab-owned APIs. Articles and release notes are on the [STLab home page](https://stlab.cc).
 
-API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html` (preset `doxygen` is an alias with output in `build/doxygen/html`). It is published to this repository's GitHub Pages project site at [stlab.cc/stlab/](https://stlab.cc/stlab/); the home page is built from [stlab/stlab.github.io](https://github.com/stlab/stlab.github.io). See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
+API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html`. The `doxygen` preset aliases `stlab-docs`, retaining STLab's customized backend settings with output in `build/doxygen/html`. It is published to this repository's GitHub Pages project site at [stlab.cc/stlab/](https://stlab.cc/stlab/); the home page is built from [stlab/stlab.github.io](https://github.com/stlab/stlab.github.io). See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
 
 Formulas in comments use Doxygen’s math markup (e.g. `\f$O(n)\f$` inline, `\f[` / `\f]` for display); HTML output enables **MathJax 3** so no LaTeX toolchain is required locally or in CI.
 
@@ -44,7 +44,7 @@ Release changelogs are listed in [CHANGES.md](CHANGES.md).
 
 ## Requirements
 
-- A standards-compliant C++17, C++20, or C++23 compiler
+- A standards-compliant C++20 or later compiler
 - **Building** the library requires CMake 3.24 or later; this repository's
   schema-8 presets require CMake 3.28 or later (execution's schema-5 presets use 3.24).
 - **Testing or developing** uses Ninja and doctest, fetched by CMake.
@@ -63,6 +63,18 @@ Consumers must rebuild; existing v2 C entry points and source spellings are pres
 Futures, channels, await helpers, ready futures, serial queues, and general utilities
 remain STLab-owned. Independent inline namespaces preserve source-level names,
 not the C++ ABI of previously built clients.
+
+Node and generic tuple algorithms come from
+[stlab-algorithm](https://github.com/stlab/stlab-algorithm) 4.0.1. STLab requires C++20;
+the `debug-cpp17` preset name remains an alias for a C++20 build. See the
+[algorithm migration guide](https://github.com/stlab/stlab-algorithm/blob/v4.0.1/docs/migration.md)
+for replacements for the deprecated compatibility APIs.
+
+Forest containers and traversal algorithms come from
+[stlab-forest](https://github.com/stlab/stlab-forest) 4.0.1. Their public includes remain
+`<stlab/forest.hpp>` and `<stlab/forest_algorithms.hpp>`. Link `stlab::stlab` for these
+dependencies together, or `stlab::forest` for forest alone. Forest and algorithm use
+independent version namespaces; STLab does not copy their implementations.
 
 `stlab/config.hpp` includes `stlab/execution/config.hpp`. STLab owns only its release
 version/namespace and coroutine configuration; execution owns backend selection, export,
@@ -105,6 +117,37 @@ published execution documentation site yet.
 
 ### Configure
 
+For a debug build with tests, run the generated cpp-library presets:
+
+```bash
+cmake --preset=test
+cmake --build --preset=test
+ctest --preset=test
+```
+
+`CMakePresets.json`, `.clang-tidy`, and `.clang-format` belong to cpp-library.
+After updating its version, regenerate them with `cmake --preset=init` and
+`cmake --build --preset=init`. Keep STLab-specific presets in
+`cmake/StlabPresets.json`, loaded through `CMakeUserPresets.json`; do not edit the
+generated presets. Existing platform and sanitizer preset names remain available.
+The former customized `docs` and `install` presets are `stlab-docs` and
+`stlab-install`; `docs` and `install` use the upstream defaults.
+
+On Windows, run `cmake --fresh --preset=clang-tidy` from an x64 Visual Studio
+developer shell, then `cmake --build --preset=clang-tidy`. cpp-library selects
+matching x64 LLVM compilers and analyzer. `clang-tidy-win64` is an alias for this
+configuration, not a separate build tree. Existing lint diagnostics require a
+separate cleanup; the generated checks are not suppressed.
+Execution 1.0.3 supplies frontend-aware exception flags and `NOMINMAX` for
+Windows builds, including clang-cl. STLab requires this release for those fixes.
+
+STLab retains its component test runners and their `stlab::pre_exit()` lifecycle.
+Public setup also adds independent header checks and an in-source test runner.
+Build-tree presets do not enable STLab's installed-package tests.
+STLab's existing workflows remain authoritative; the additional generated
+`ci.yml` is ignored to avoid introducing a second CI and Pages deployment.
+The generated API redirect is excluded from this repository's documentation inputs.
+
 Run CMake in the root directory of this project, setting `./build` as your build directory. The
 basis of your command will be
 
@@ -117,7 +160,7 @@ cmake -S . -B ../BUILD -DCMAKE_BUILD_TYPE=# SEE BELOW
 but there are other options you may need to append in order to be successful. Among them:
 
 - `-DCMAKE_BUILD_TYPE=`[**`Release`**|`Debug`] to build the given configuration (required unless you're using Visual Studio or another multi-config generator).
-- `-DCMAKE_CXX_STANDARD=`[`17`|**`20`**|`23`] to build with compliance to the given C++ standard.
+- `-DCMAKE_CXX_STANDARD=`[**`20`**|`23`] to build with compliance to the given C++ standard.
 - `-DBUILD_TESTING=`[`ON`, `OFF`] turn off if you intend to build, but not test, this library.
 
 STLab and execution configuration options (backend options are resolved only by execution):
@@ -170,7 +213,7 @@ A typical invocation might look like this:
 
 ```
 
-cmake -S . -B ../BUILD -GNinja -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake -S . -B ../BUILD -GNinja -DCMAKE_CXX_STANDARD=20 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 ```
 
@@ -179,7 +222,7 @@ If you organize the build directory into subdirectories you can support multiple
 ```
 
 rm -rf ../builds/portable
-cmake -S . -B ../builds/portable -GXcode -DCMAKE_CXX_STANDARD=17 -DBUILD_TESTING=ON -DSTLAB_TASK_SYSTEM=portable -DCMAKE_OSX_DEPLOYMENT_TARGET=macosx14.4
+cmake -S . -B ../builds/portable -GXcode -DCMAKE_CXX_STANDARD=20 -DBUILD_TESTING=ON -DSTLAB_TASK_SYSTEM=portable -DCMAKE_OSX_DEPLOYMENT_TARGET=macosx14.4
 
 ```
 
@@ -202,6 +245,8 @@ installation procedures:
 - [stlab-execution](https://github.com/stlab/stlab-execution)
 - [stlab-copy-on-write](https://github.com/stlab/stlab-copy-on-write)
 - [stlab-enum-ops](https://github.com/stlab/stlab-enum-ops)
+- [stlab-algorithm](https://github.com/stlab/stlab-algorithm) 4.0.1
+- [stlab-forest](https://github.com/stlab/stlab-forest) 4.0.1
 
 Then configure, build, and install STLab:
 
@@ -259,7 +304,7 @@ ctest --preset=debug-cpp20 -R "^stlab.config.execution_coexistence$" --output-on
 
 Configure again with `-DSTLAB_CONFIG_TESTS=OFF` to disable it.
 
-It independently builds execution in C++17/20 and STLab in C++17/20 with
+It independently builds execution in C++17/20 and STLab in C++20 with
 `STLAB_NO_STD_COROUTINES=ON/OFF`, then compiles both configuration include orders
 and the future API with warnings as errors. Only STLab defines the coroutine
 macro; execution's headers also compile in C++17 regardless of its build standard.

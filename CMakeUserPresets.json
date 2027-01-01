@@ -1,0 +1,4 @@
+{
+    "version": 8,
+    "include": ["cmake/StlabPresets.json"]
+}

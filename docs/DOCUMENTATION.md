@@ -4,7 +4,7 @@
 
 - Edit **Doxygen comments** in `include/stlab/**/*.hpp` (`@file`, `@defgroup`, `///`, etc.).
 - Build locally: `cmake --preset=docs` then `cmake --build --preset=docs` → `build/docs/html/`.
-- Doxygen config: [`docs/Doxyfile.in`](Doxyfile.in) (synced with [cpp-library](https://github.com/stlab/cpp-library) `templates/Doxyfile.in`) plus [`docs/Doxyfile.stlab`](Doxyfile.stlab) (merged at configure time by [`cmake/StlabDocs.cmake`](../cmake/StlabDocs.cmake)).
+- Doxygen config: the released [cpp-library](https://github.com/stlab/cpp-library) template, with STLab's `DOCS_INPUTS` and `DOCS_OPTIONS` supplied to `cpp_library_setup()` in [`CMakeLists.txt`](../CMakeLists.txt). Do not copy the toolkit's template into STLab.
 - Doxygen-only INPUT: [`docs/doxygen/mainpage.dox`](doxygen/mainpage.dox) (`@mainpage` and directory-level `@defgroup` definitions). Keep documentation-only content in `.dox` files so it is not presented as an includable header.
 
 STLab documents its retained futures, channels, await helpers, serial queues,
