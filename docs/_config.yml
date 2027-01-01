@@ -27,9 +27,9 @@ adobe_hyde:
   header_image: stlab-logo-long.svg
 
 exclude:
+  # cpp-library's standalone API redirect is not the Jekyll landing page.
+  - index.html
   - _source
-  - Doxyfile.in
-  - Doxyfile.stlab
   # Doxygen-only .dox content and layout; API HTML is merged into _site/doxygen/ by build-site.sh
   - doxygen
   - build

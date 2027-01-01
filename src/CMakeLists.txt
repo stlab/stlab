@@ -1,5 +1,3 @@
-target_sources(stlab PRIVATE stlab.cpp)
-
 # Match test instrumentation without adding a second execution runtime.
 if(STLAB_SANITIZER STREQUAL "address")
   if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")

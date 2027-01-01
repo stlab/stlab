@@ -29,7 +29,7 @@ This library provides futures and channels, high-level abstractions for implemen
 
 Documentation for STLab-owned APIs is available on the [STLab home page](http://stlab.cc).
 
-API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html` (preset `doxygen` is an alias with output in `build/doxygen/html`). On GitHub Pages, it is published under `/doxygen/` next to the Jekyll blog site. See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
+API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html`. The `doxygen` preset aliases `stlab-docs`, retaining STLab's customized backend settings with output in `build/doxygen/html`. On GitHub Pages, it is published under `/doxygen/` next to the Jekyll blog site. See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
 
 Formulas in comments use Doxygen’s math markup (e.g. `\f$O(n)\f$` inline, `\f[` / `\f]` for display); HTML output enables **MathJax 3** so no LaTeX toolchain is required locally or in CI.
 
@@ -116,6 +116,38 @@ published execution documentation site yet.
    architecture by invoking `VCVARSALL.BAT` with an appropriate option.
 
 ### Configure
+
+For a debug build with tests, run the generated cpp-library presets:
+
+```bash
+cmake --preset=test
+cmake --build --preset=test
+ctest --preset=test
+```
+
+`CMakePresets.json`, `.clang-tidy`, and `.clang-format` belong to cpp-library.
+After updating its version, regenerate them with `cmake --preset=init` and
+`cmake --build --preset=init`. Keep STLab-specific presets in
+`cmake/StlabPresets.json`, loaded through `CMakeUserPresets.json`; do not edit the
+generated presets. Existing platform and sanitizer preset names remain available.
+The former customized `docs` and `install` presets are `stlab-docs` and
+`stlab-install`; `docs` and `install` use the upstream defaults.
+
+On Windows, run `cmake --fresh --preset=clang-tidy` from an x64 Visual Studio
+developer shell, then `cmake --build --preset=clang-tidy`. cpp-library selects
+matching x64 LLVM compilers and analyzer. `clang-tidy-win64` is an alias for this
+configuration, not a separate build tree. Existing lint diagnostics require a
+separate cleanup; the generated checks are not suppressed.
+Execution 1.0.2 also supplies GNU-style exception flags and omits `NOMINMAX`
+for clang-cl, blocking the Windows lint build. Those dependency fixes belong
+in stlab-execution.
+
+STLab retains its component test runners and their `stlab::pre_exit()` lifecycle.
+Public setup also adds independent header checks and an in-source test runner.
+Build-tree presets do not enable STLab's installed-package tests.
+STLab's existing workflows remain authoritative; the additional generated
+`ci.yml` is ignored to avoid introducing a second CI and Pages deployment.
+The generated API redirect is excluded from the Jekyll website.
 
 Run CMake in the root directory of this project, setting `./build` as your build directory. The
 basis of your command will be

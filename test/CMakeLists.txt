@@ -20,12 +20,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten" AND NOT STLAB_EMSCRIPTEN_PTHREADS)
   add_executable(stlab.test.cooperative_shutdown cooperative_shutdown_test.cpp
     main_executor_test_host.hpp)
   target_link_libraries(stlab.test.cooperative_shutdown PRIVATE stlab::stlab)
+  cpp_library_apply_development_policy(TARGET stlab.test.cooperative_shutdown OWNER stlab)
   add_test(NAME stlab.test.cooperative_shutdown_future_chain
     COMMAND stlab.test.cooperative_shutdown future_chain)
   set_tests_properties(stlab.test.cooperative_shutdown_future_chain PROPERTIES TIMEOUT 60)
 
   add_executable(stlab.test.emscripten_cooperative emscripten_cooperative_test.cpp)
   target_link_libraries(stlab.test.emscripten_cooperative PRIVATE stlab::stlab)
+  cpp_library_apply_development_policy(TARGET stlab.test.emscripten_cooperative OWNER stlab)
   add_test(NAME stlab.test.emscripten_cooperative COMMAND stlab.test.emscripten_cooperative)
   if(NOT STLAB_NO_STD_COROUTINES)
     add_test(NAME stlab.test.emscripten_coroutine
@@ -47,6 +49,7 @@ endif()
 
 add_executable(stlab.test.execution_dependency execution_dependency_test.cpp)
 target_link_libraries(stlab.test.execution_dependency PRIVATE stlab::stlab)
+cpp_library_apply_development_policy(TARGET stlab.test.execution_dependency OWNER stlab)
 add_test(NAME stlab.test.execution_dependency COMMAND stlab.test.execution_dependency)
 set_tests_properties(stlab.test.execution_dependency PROPERTIES TIMEOUT 60)
 stlab_copy_runtime_dlls(stlab.test.execution_dependency)
@@ -150,6 +153,7 @@ foreach(component IN ITEMS channel executor future serial_queue system_timer tup
     target_compile_definitions(${target} PRIVATE STLAB_UNIT_TEST)
   endif()
   target_link_libraries(${target} PUBLIC stlab::testing)
+  cpp_library_apply_development_policy(TARGET ${target} OWNER stlab)
   add_test(NAME ${target} COMMAND ${target})
   stlab_copy_runtime_dlls(${target})
 endforeach()
@@ -160,6 +164,7 @@ if(WIN32 AND stlab_execution_type STREQUAL "SHARED_LIBRARY" AND
   add_executable(stlab.test.portable_shared_smoke portable_shared_smoke_test.cpp main.cpp)
   target_compile_definitions(stlab.test.portable_shared_smoke PRIVATE STLAB_UNIT_TEST)
   target_link_libraries(stlab.test.portable_shared_smoke PUBLIC stlab::testing)
+  cpp_library_apply_development_policy(TARGET stlab.test.portable_shared_smoke OWNER stlab)
   add_test(NAME stlab.test.portable_shared_smoke COMMAND stlab.test.portable_shared_smoke)
   stlab_copy_runtime_dlls(stlab.test.portable_shared_smoke)
 endif()
