@@ -21,15 +21,15 @@ target_link_libraries(app PRIVATE stlab::stlab)
 
 ## Content
 
-### [Concurrency](https://stlab.cc/doxygen/group__stlab__concurrency.html)
+### [Concurrency](https://stlab.cc/stlab/group__stlab__concurrency.html)
 
 This library provides futures and channels, high-level abstractions for implementing algorithms that ease the use of multiple CPU cores while minimizing contention. This library solves several problems of the C++11 and C++17 TS futures.
 
 ## Documentation
 
-Documentation for STLab-owned APIs is available on the [STLab home page](http://stlab.cc).
+The [API reference](https://stlab.cc/stlab/) documents STLab-owned APIs. Articles and release notes are on the [STLab home page](https://stlab.cc).
 
-API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html`. The `doxygen` preset aliases `stlab-docs`, retaining STLab's customized backend settings with output in `build/doxygen/html`. On GitHub Pages, it is published under `/doxygen/` next to the Jekyll blog site. See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
+API reference (Doxygen, including [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css)) is built with `-DBUILD_DOCS=ON` or the CMake preset `docs` (`cmake --preset=docs` then `cmake --build --preset=docs`). Output is under `build/docs/html`. The `doxygen` preset aliases `stlab-docs`, retaining STLab's customized backend settings with output in `build/doxygen/html`. It is published to this repository's GitHub Pages project site at [stlab.cc/stlab/](https://stlab.cc/stlab/); the home page is built from [stlab/stlab.github.io](https://github.com/stlab/stlab.github.io). See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md).
 
 Formulas in comments use Doxygen’s math markup (e.g. `\f$O(n)\f$` inline, `\f[` / `\f]` for display); HTML output enables **MathJax 3** so no LaTeX toolchain is required locally or in CI.
 
@@ -146,7 +146,7 @@ Public setup also adds independent header checks and an in-source test runner.
 Build-tree presets do not enable STLab's installed-package tests.
 STLab's existing workflows remain authoritative; the additional generated
 `ci.yml` is ignored to avoid introducing a second CI and Pages deployment.
-The generated API redirect is excluded from the Jekyll website.
+The generated API redirect is excluded from this repository's documentation inputs.
 
 Run CMake in the root directory of this project, setting `./build` as your build directory. The
 basis of your command will be

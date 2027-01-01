@@ -7,7 +7,6 @@
 
 ## High-level goals
 - Move the library to use stlab/cpp-library (improving cpp-library as necessary).
-- Separate out the non-doxygen (jekyll) documentation to a separate repo.
 - Refactor libraries into individual repos (like enum-ops and copy-on-write).
     - When factoring out forest libraries consolidation with stlab/adobe_source_libraries forest library.
 
