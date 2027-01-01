@@ -159,7 +159,7 @@
         },
         {
             "name": "stlab-docs",
-            "description": "Doxygen API reference (cpp-library docs preset); cmake --build --preset docs",
+            "description": "Doxygen API reference with STLab backend settings; cmake --build --preset stlab-docs",
             "inherits": "base-cpp20",
             "cacheVariables": {
                 "BUILD_TESTING": "OFF",
@@ -174,7 +174,7 @@
         },
         {
             "name": "doxygen",
-            "description": "Alias for docs preset (same as cpp-library BUILD_DOCS flow)",
+            "description": "Alias for stlab-docs with output in build/doxygen/html",
             "inherits": "stlab-docs",
             "binaryDir": "${sourceDir}/build/doxygen"
         },
@@ -192,6 +192,7 @@
             "name": "clang-tidy-fix",
             "description": "Run clang-tidy with auto-fix",
             "inherits": "clang-tidy",
+            "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
                 "CPP_LIBRARY_CXX_CLANG_TIDY": "clang-tidy;--fix"
             }
