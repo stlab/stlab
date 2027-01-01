@@ -651,6 +651,130 @@
         "serial executor",
         1.0
       ]
+    ],
+    "concurrency": [
+      [
+        "broken-promise",
+        1.0
+      ],
+      [
+        "ownership",
+        1.0
+      ],
+      [
+        "when_all",
+        1.0
+      ],
+      [
+        "when_any",
+        1.0
+      ]
+    ],
+    "future": [
+      [
+        "when_all",
+        1.0
+      ],
+      [
+        "ownership",
+        1.0
+      ],
+      [
+        "when_any",
+        1.0
+      ],
+      [
+        "broken-promise",
+        1.0
+      ]
+    ],
+    "ownership": [
+      [
+        "broken-promise",
+        1.0
+      ],
+      [
+        "future",
+        1.0
+      ],
+      [
+        "when_all",
+        1.0
+      ],
+      [
+        "when_any",
+        1.0
+      ],
+      [
+        "concurrency",
+        1.0
+      ]
+    ],
+    "when_any": [
+      [
+        "broken-promise",
+        1.0
+      ],
+      [
+        "concurrency",
+        1.0
+      ],
+      [
+        "ownership",
+        1.0
+      ],
+      [
+        "future",
+        1.0
+      ],
+      [
+        "when_all",
+        1.0
+      ]
+    ],
+    "when_all": [
+      [
+        "concurrency",
+        1.0
+      ],
+      [
+        "when_any",
+        1.0
+      ],
+      [
+        "ownership",
+        1.0
+      ],
+      [
+        "broken-promise",
+        1.0
+      ],
+      [
+        "future",
+        1.0
+      ]
+    ],
+    "broken-promise": [
+      [
+        "future",
+        1.0
+      ],
+      [
+        "when_all",
+        1.0
+      ],
+      [
+        "when_any",
+        1.0
+      ],
+      [
+        "concurrency",
+        1.0
+      ],
+      [
+        "ownership",
+        1.0
+      ]
     ]
   },
   "provenance": {
@@ -1085,8 +1209,98 @@
     ],
     "ordered forest|forest container and fullorder traversal": [
       "knowledge\\forest-container-and-fullorder-traversal.md"
+    ],
+    "future|concurrency": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "concurrency|future": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "ownership|when_all": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "future|broken-promise": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "future|when_any": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "future|when_all": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "broken-promise|future": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_all|ownership": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "ownership|future": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_any|future": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "concurrency|ownership": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "concurrency|when_any": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "ownership|concurrency": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "broken-promise|concurrency": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_any|concurrency": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "future|ownership": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_all|future": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "ownership|when_any": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "broken-promise|ownership": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "concurrency|when_all": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_all|broken-promise": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "ownership|broken-promise": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "concurrency|broken-promise": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "broken-promise|when_all": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_any|when_all": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_all|when_any": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_any|ownership": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_all|concurrency": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "broken-promise|when_any": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
+    ],
+    "when_any|broken-promise": [
+      "knowledge/future-join-ownership-and-completion-invariants.md"
     ]
   },
-  "entries_processed": 8,
-  "built_at": "2026-11-03T22:44:37.361854300+00:00"
+  "entries_processed": 9,
+  "built_at": "2027-01-01T21:27:59.862257+00:00"
 }
