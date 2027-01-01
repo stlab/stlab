@@ -1,4 +1,4 @@
-target_sources( stlab INTERFACE
+target_sources( stlab PUBLIC
   FILE_SET headers
   TYPE HEADERS
   BASE_DIRS ../
@@ -28,7 +28,7 @@ target_sources( stlab INTERFACE
 
 configure_file(config.hpp.in "${PROJECT_BINARY_DIR}/include/stlab/config.hpp" @ONLY)
 
-target_sources( stlab INTERFACE
+target_sources( stlab PUBLIC
   FILE_SET headers
   TYPE HEADERS
   BASE_DIRS ${PROJECT_BINARY_DIR}/include

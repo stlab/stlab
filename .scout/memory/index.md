@@ -8,9 +8,6 @@
 - [[knowledge/execution-library-boundary-and-ownership.md|Execution Library Boundary and Ownership]] (observation, 0.80) `stlab-execution` `abi` `executors` `architecture` `boundary`
 - [[knowledge/forest-container-and-fullorder-traversal.md|Forest Container and Fullorder Traversal]] (concept, 0.75) `forest` `tree` `container` `fullorder` `iterator`
 - [[knowledge/future-and-package-model.md|Future and Package Model]] (concept, 0.80) `future` `package` `concurrency` `continuations` `cancellation`
+- [[knowledge/generated-presets-and-regeneration-safe-stlab-extensions.md|Generated presets and regeneration-safe STLab extensions]] (decision, 0.99) `cmake` `cpp-library` `presets` `generation`
 - [[knowledge/serial-queue-execution.md|Serial Queue Execution]] (concept, 0.75) `serial-queue` `executor` `concurrency` `serialization` `task-dispatch`
-
-## Procedures
-
-- [[procedures/cmake-presets-and-testing-layout.md|CMake Presets and Testing Layout]] (procedure, 0.80) `cmake` `presets` `ninja` `testing` `ctest` `doctest`
 

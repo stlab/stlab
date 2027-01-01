@@ -117,6 +117,38 @@ published execution documentation site yet.
 
 ### Configure
 
+For a debug build with tests, run the generated cpp-library presets:
+
+```bash
+cmake --preset=test
+cmake --build --preset=test
+ctest --preset=test
+```
+
+`CMakePresets.json`, `.clang-tidy`, and `.clang-format` belong to cpp-library.
+After updating its version, regenerate them with `cmake --preset=init` and
+`cmake --build --preset=init`. Keep STLab-specific presets in
+`cmake/StlabPresets.json`, loaded through `CMakeUserPresets.json`; do not edit the
+generated presets. Existing platform and sanitizer preset names remain available.
+The former customized `docs` and `install` presets are `stlab-docs` and
+`stlab-install`; `docs` and `install` use the upstream defaults.
+
+On Windows, run `cmake --fresh --preset=clang-tidy` from an x64 Visual Studio
+developer shell, then `cmake --build --preset=clang-tidy`. cpp-library selects
+matching x64 LLVM compilers and analyzer. `clang-tidy-win64` is an alias for this
+configuration, not a separate build tree. Existing lint diagnostics require a
+separate cleanup; the generated checks are not suppressed.
+Execution 1.0.2 also supplies GNU-style exception flags and omits `NOMINMAX`
+for clang-cl, blocking the Windows lint build. Those dependency fixes belong
+in stlab-execution.
+
+STLab retains its component test runners and their `stlab::pre_exit()` lifecycle.
+Public setup also adds independent header checks and an in-source test runner.
+Build-tree presets do not enable STLab's installed-package tests.
+STLab's existing workflows remain authoritative; the additional generated
+`ci.yml` is ignored to avoid introducing a second CI and Pages deployment.
+The generated API redirect is excluded from the Jekyll website.
+
 Run CMake in the root directory of this project, setting `./build` as your build directory. The
 basis of your command will be
 
