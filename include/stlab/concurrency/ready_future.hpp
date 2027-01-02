@@ -28,6 +28,9 @@
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -43,7 +46,7 @@ STLAB_VERSION_NAMESPACE_BEGIN()
 template <typename T, typename E>
 auto make_ready_future(T&& x, E executor) -> future<std::decay_t<T>> {
     auto p = package<std::decay_t<T>(std::decay_t<T>)>(
-        std::move(executor), [](auto&& x) { return std::forward<decltype(x)>(x); });
+        std::move(executor), [](auto&& x) -> auto { return std::forward<decltype(x)>(x); });
     p.first(std::forward<T>(x));
     return std::move(p.second);
 }
@@ -51,7 +54,7 @@ auto make_ready_future(T&& x, E executor) -> future<std::decay_t<T>> {
 /// Creates a `future<void>` already completed (`executor` runs attached continuations).
 template <typename E>
 auto make_ready_future(E executor) -> future<void> {
-    auto p = package<void()>(std::move(executor), []() {});
+    auto p = package<void()>(std::move(executor), []() -> auto {});
     p.first();
     return p.second;
 }
@@ -63,7 +66,7 @@ struct _make_exceptional_future {
     template <typename E>
     auto operator()(const std::exception_ptr& error, E executor) const -> future<T> {
         auto p = package<T(T)>(std::move(executor),
-                               [](auto&& a) { return std::forward<decltype(a)>(a); });
+                               [](auto&& a) -> auto { return std::forward<decltype(a)>(a); });
         p.first.set_exception(error);
         return std::move(p.second);
     }
@@ -73,7 +76,7 @@ template <>
 struct _make_exceptional_future<void> {
     template <typename E>
     auto operator()(const std::exception_ptr& error, E executor) const -> future<void> {
-        auto p = package<void()>(std::move(executor), []() {});
+        auto p = package<void()>(std::move(executor), []() -> auto {});
         p.first.set_exception(error);
         return std::move(p.second);
     }

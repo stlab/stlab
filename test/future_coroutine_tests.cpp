@@ -81,7 +81,8 @@ TEST_CASE("future_coroutine_void") {
 
 auto get_the_answer_with_failure() -> stlab::future<int> {
     co_return co_await stlab::async(stlab::default_executor, []() -> int {
-        invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(1000)); });
+        invoke_waiting(
+            []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(1000)); });
         throw test_exception("failure");
     });
 }
@@ -94,7 +95,8 @@ TEST_CASE("future_coroutine_int_failure") {
 
 auto get_the_answer_move_only_with_failure() -> stlab::future<move_only> {
     co_return co_await stlab::async(stlab::default_executor, []() -> move_only {
-        invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(1000)); });
+        invoke_waiting(
+            []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(1000)); });
         throw test_exception("failure");
     });
 }
@@ -114,8 +116,8 @@ TEST_CASE("future_coroutine_combined_void_int") {
     std::atomic_int intCheck{0};
     std::atomic_bool boolCheck{false};
 
-    auto done = do_it(async(default_executor, [] { return 42; }), intCheck);
-    auto hold = done.then([&boolCheck] { boolCheck = true; });
+    auto done = do_it(async(default_executor, []() -> auto { return 42; }), intCheck);
+    auto hold = done.then([&boolCheck]() -> auto { boolCheck = true; });
 
     await(std::move(hold));
 
@@ -137,7 +139,7 @@ TEST_CASE("resume_on_resumes_coroutine_on_given_executor") {
     std::atomic_int result{0};
     std::atomic_int executor_usage_count{0};
 
-    auto fut = async(default_executor, [] { return 42; });
+    auto fut = async(default_executor, []() -> auto { return 42; });
     auto done = resume_on_executor_coroutine(std::move(fut), result, &executor_usage_count);
     await(std::move(done));
 
@@ -147,16 +149,16 @@ TEST_CASE("resume_on_resumes_coroutine_on_given_executor") {
 
 namespace {
 
-future<int> resume_on_default_executor() {
-    auto result = co_await async(default_executor, [] {
+auto resume_on_default_executor() -> future<int> {
+    auto result = co_await async(default_executor, []() -> auto {
         std::this_thread::sleep_for(std::chrono::seconds(1));
         return 42;
     });
     co_return result;
 }
 
-future<int> resume_on_with_explicit_resume_on() {
-    auto result = co_await resume_on(default_executor, async(default_executor, [] {
+auto resume_on_with_explicit_resume_on() -> future<int> {
+    auto result = co_await resume_on(default_executor, async(default_executor, []() -> auto {
                                          std::this_thread::sleep_for(std::chrono::seconds(1));
                                          return 42;
                                      }));
@@ -199,10 +201,10 @@ std::coroutine_handle<> g_escaped_handle;
 struct escape_awaitable {
     [[nodiscard]] auto await_ready() const -> bool { return false; }
     void await_suspend(std::coroutine_handle<> ch) { g_escaped_handle = ch; }
-    int await_resume() { return 0; }
+    auto await_resume() -> int { return 0; }
 };
 
-future<int> escape_handle_then_resume() {
+auto escape_handle_then_resume() -> future<int> {
     int x = co_await escape_awaitable{};
     co_return x + 42;
 }
@@ -239,7 +241,7 @@ TEST_CASE("resume_on") {
     string sequence;
     auto coro = [&]() -> future<int> {
         sequence += "start;";
-        co_await resume_on([&](auto&& task) {
+        co_await resume_on([&](auto&& task) -> auto {
             sequence += "resume;";
             task();
         });
@@ -271,39 +273,39 @@ namespace {
 std::coroutine_handle<> g_proxy_handle;
 
 struct manual_complete_awaitable {
-    [[nodiscard]] bool await_ready() const { return false; }
+    [[nodiscard]] auto await_ready() const -> bool { return false; }
     void await_suspend(std::coroutine_handle<> ch) { g_proxy_handle = ch; }
-    int await_resume() { return 7; }
-    manual_complete_awaitable& operator co_await() { return *this; }
+    auto await_resume() -> int { return 7; }
+    auto operator co_await() -> manual_complete_awaitable& { return *this; }
 };
 
 struct ready_value_awaitable {
     int value;
-    [[nodiscard]] bool await_ready() const { return true; }
+    [[nodiscard]] auto await_ready() const -> bool { return true; }
     void await_suspend(std::coroutine_handle<>) {}
-    int await_resume() { return value; }
-    ready_value_awaitable& operator co_await() { return *this; }
+    auto await_resume() -> int { return value; }
+    auto operator co_await() -> ready_value_awaitable& { return *this; }
 };
 
 struct throwing_awaitable {
-    [[nodiscard]] bool await_ready() const { return true; }
+    [[nodiscard]] auto await_ready() const -> bool { return true; }
     void await_suspend(std::coroutine_handle<>) {}
-    int await_resume() { throw test_exception("generic resume_on throw"); }
-    throwing_awaitable& operator co_await() { return *this; }
+    auto await_resume() -> int { throw test_exception("generic resume_on throw"); }
+    auto operator co_await() -> throwing_awaitable& { return *this; }
 };
 
 struct suspend_throwing_awaitable {
-    [[nodiscard]] bool await_ready() const { return false; }
+    [[nodiscard]] auto await_ready() const -> bool { return false; }
     void await_suspend(std::coroutine_handle<> ch) { g_proxy_handle = ch; }
-    int await_resume() { throw test_exception("generic resume_on suspend throw"); }
-    suspend_throwing_awaitable& operator co_await() { return *this; }
+    auto await_resume() -> int { throw test_exception("generic resume_on suspend throw"); }
+    auto operator co_await() -> suspend_throwing_awaitable& { return *this; }
 };
 
 struct manual_complete_void_awaitable {
-    [[nodiscard]] bool await_ready() const { return false; }
+    [[nodiscard]] auto await_ready() const -> bool { return false; }
     void await_suspend(std::coroutine_handle<> ch) { g_proxy_handle = ch; }
     void await_resume() {}
-    manual_complete_void_awaitable& operator co_await() { return *this; }
+    auto operator co_await() -> manual_complete_void_awaitable& { return *this; }
 };
 
 // operator co_await() must run once on the suspend path (no probe + proxy double-call).
@@ -311,12 +313,12 @@ inline std::atomic<int> g_co_await_invocation_count{0};
 
 struct co_await_counting_awaitable {
     struct awaiter {
-        [[nodiscard]] bool await_ready() const noexcept { return false; }
+        [[nodiscard]] auto await_ready() const noexcept -> bool { return false; }
         void await_suspend(std::coroutine_handle<> h) { g_proxy_handle = h; }
-        int await_resume() { return 99; }
+        auto await_resume() -> int { return 99; }
     };
     // Unqualified so awaiter_t<A> (via get_awaiter(declval<A&>())) matches stlab's traits.
-    awaiter operator co_await() {
+    auto operator co_await() -> awaiter {
         ++g_co_await_invocation_count;
         return {};
     }
@@ -324,9 +326,9 @@ struct co_await_counting_awaitable {
 
 struct detached_test_coro {
     struct promise_type {
-        detached_test_coro get_return_object() { return {}; }
-        std::suspend_never initial_suspend() noexcept { return {}; }
-        std::suspend_never final_suspend() noexcept { return {}; }
+        auto get_return_object() -> detached_test_coro { return {}; }
+        auto initial_suspend() noexcept -> std::suspend_never { return {}; }
+        auto final_suspend() noexcept -> std::suspend_never { return {}; }
         void return_void() noexcept {}
         void unhandled_exception() { std::terminate(); }
     };
@@ -373,7 +375,7 @@ TEST_CASE("resume_on_generic_resumes_on_executor") {
 
 TEST_CASE("resume_on_generic_ready_awaitable_resumes_on_executor") {
     string sequence;
-    auto exec = [&](auto&& task) {
+    auto exec = [&](auto&& task) -> auto {
         sequence += "exec;";
         task();
     };
@@ -395,7 +397,7 @@ TEST_CASE("resume_on_generic_ready_awaitable_resumes_on_executor") {
 // immediate-completion path; suspend_always would suspend the proxy with nothing to resume it.
 TEST_CASE("resume_on_generic_direct_awaiter_resumes_on_executor") {
     string sequence;
-    auto exec = [&](auto&& task) {
+    auto exec = [&](auto&& task) -> auto {
         sequence += "exec;";
         task();
     };
@@ -413,7 +415,7 @@ TEST_CASE("resume_on_generic_direct_awaiter_resumes_on_executor") {
 
 TEST_CASE("resume_on_generic_propagates_exception") {
     string sequence;
-    auto exec = [&](auto&& task) {
+    auto exec = [&](auto&& task) -> auto {
         sequence += "exec;";
         task();
     };
@@ -538,7 +540,7 @@ TEST_CASE("resume_on_generic_non_controlled_suspend_path") {
 
 TEST_CASE("resume_on_generic_non_controlled_ready_path") {
     string sequence;
-    auto exec = [&](auto&& task) {
+    auto exec = [&](auto&& task) -> auto {
         sequence += "exec;";
         task();
     };

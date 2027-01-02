@@ -7,6 +7,7 @@
 /**************************************************************************************************/
 
 #include <cstddef>
+#include <numbers>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -29,8 +30,8 @@ using namespace stlab;
 using namespace future_test_helper;
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_one_element") {
-    auto f1 = async(make_executor<0>(), [] { return 42; });
-    sut = when_all(make_executor<1>(), [](auto x) { return x + x; }, f1);
+    auto f1 = async(make_executor<0>(), []() -> auto { return 42; });
+    sut = when_all(make_executor<1>(), [](auto x) -> auto { return x + x; }, f1);
 
     check_valid_future(sut);
     wait_until_future_completed(copy(sut));
@@ -41,15 +42,15 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_one_element"
 }
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_many_elements") {
-    auto f1 = async(make_executor<0>(), [] { return 1; });
-    auto f2 = async(make_executor<0>(), [] { return 2; });
-    auto f3 = async(make_executor<0>(), [] { return 3; });
-    auto f4 = async(make_executor<0>(), [] { return 5; });
+    auto f1 = async(make_executor<0>(), []() -> auto { return 1; });
+    auto f2 = async(make_executor<0>(), []() -> auto { return 2; });
+    auto f3 = async(make_executor<0>(), []() -> auto { return 3; });
+    auto f4 = async(make_executor<0>(), []() -> auto { return 5; });
 
     sut = when_all(
         make_executor<1>(),
-        [](int x1, int x2, int x3, int x4) { return 7 * x1 + 11 * x2 + 13 * x3 + 17 * x4; }, f1, f2,
-        f3, f4);
+        [](int x1, int x2, int x3, int x4) -> auto { return 7 * x1 + 11 * x2 + 13 * x3 + 17 * x4; },
+        f1, f2, f3, f4);
 
     check_valid_future(sut);
     wait_until_future_completed(copy(sut));
@@ -61,7 +62,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_many_element
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_ready_element") {
     sut = when_all(
-        make_executor<1>(), [](auto x) { return x + x; },
+        make_executor<1>(), [](auto x) -> auto { return x + x; },
         make_ready_future<int>(42, immediate_executor));
 
     check_valid_future(sut);
@@ -73,7 +74,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_ready_elemen
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_executor") {
     sut = stlab::when_all(
-        make_executor<1>(), [](auto x, auto y) { return x + y; },
+        make_executor<1>(), [](auto x, auto y) -> auto { return x + y; },
         stlab::make_ready_future<int>(42, stlab::immediate_executor),
         stlab::make_ready_future<int>(42, stlab::immediate_executor));
 
@@ -86,7 +87,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_executor") {
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_two_ready_element") {
     sut = when_all(
-        make_executor<1>(), [](auto x, auto y) { return x + y; },
+        make_executor<1>(), [](auto x, auto y) -> auto { return x + y; },
         make_ready_future<int>(42, immediate_executor),
         make_ready_future<int>(42, immediate_executor));
 
@@ -100,7 +101,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_two_ready_el
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args") {
     auto main_thread_id = std::this_thread::get_id();
     auto r = when_all(
-        make_executor<1>(), [] { return std::this_thread::get_id(); },
+        make_executor<1>(), []() -> auto { return std::this_thread::get_id(); },
         make_ready_future(stlab::immediate_executor));
 
     wait_until_future_completed(copy(r));
@@ -121,13 +122,13 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_Arguments_with_mutable_tas
     mutable_int func2;
 
     auto r = when_all(
-        stlab::default_executor, [](auto f1, auto f2) { return f1() + f2(); },
+        stlab::default_executor, [](auto f1, auto f2) -> auto { return f1() + f2(); },
         async(stlab::default_executor,
-              [func = func1]() mutable {
+              [func = func1]() mutable -> auto {
                   func();
                   return func;
               }),
-        async(stlab::default_executor, [func = func2]() mutable {
+        async(stlab::default_executor, [func = func2]() mutable -> auto {
             func();
             return func;
         }));
@@ -146,13 +147,14 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_arguments_with_mutable_mov
     mutable_move_only func2;
 
     auto r = when_all(
-        stlab::default_executor, [](auto f1, auto f2) { return f1().member() + f2().member(); },
+        stlab::default_executor,
+        [](auto f1, auto f2) -> auto { return f1().member() + f2().member(); },
         async(stlab::default_executor,
-              [func = std::move(func1)]() mutable {
+              [func = std::move(func1)]() mutable -> auto {
                   func();
                   return std::move(func);
               }),
-        async(stlab::default_executor, [func = std::move(func2)]() mutable {
+        async(stlab::default_executor, [func = std::move(func2)]() mutable -> auto {
             func();
             return std::move(func);
         }));
@@ -162,9 +164,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_arguments_with_mutable_mov
 
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_when_all_args_move_only_with_one_element") {
-    auto f1 = async(make_executor<0>(), [] { return move_only(42); });
+    auto f1 = async(make_executor<0>(), []() -> auto { return move_only(42); });
     sut = when_all(
-        make_executor<1>(), [](auto x) { return move_only(x.member() + x.member()); },
+        make_executor<1>(), [](auto x) -> auto { return move_only(x.member() + x.member()); },
         std::move(f1));
 
     check_valid_future(sut);
@@ -177,14 +179,14 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
 
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_when_all_args_move_only_with_many_elements") {
-    auto f1 = async(make_executor<0>(), [] { return move_only(1); });
-    auto f2 = async(make_executor<0>(), [] { return move_only(2); });
-    auto f3 = async(make_executor<0>(), [] { return move_only(3); });
-    auto f4 = async(make_executor<0>(), [] { return move_only(5); });
+    auto f1 = async(make_executor<0>(), []() -> auto { return move_only(1); });
+    auto f2 = async(make_executor<0>(), []() -> auto { return move_only(2); });
+    auto f3 = async(make_executor<0>(), []() -> auto { return move_only(3); });
+    auto f4 = async(make_executor<0>(), []() -> auto { return move_only(5); });
 
     sut = when_all(
         make_executor<1>(),
-        [](auto x1, auto x2, auto x3, auto x4) {
+        [](auto x1, auto x2, auto x3, auto x4) -> auto {
             return move_only(7 * x1.member() + 11 * x2.member() + 13 * x3.member() +
                              17 * x4.member());
         },
@@ -199,14 +201,14 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
 }
 
 TEST_CASE_FIXTURE(test_fixture<std::string>, "future_when_all_args_with_different_types") {
-    auto f1 = async(make_executor<0>(), [] { return 1; });
-    auto f2 = async(make_executor<0>(), [] { return 3.1415; });
-    auto f3 = async(make_executor<0>(), [] { return std::string("Don't panic!"); });
-    auto f4 = async(make_executor<0>(), [] { return std::vector<size_t>(2, 3); });
+    auto f1 = async(make_executor<0>(), []() -> auto { return 1; });
+    auto f2 = async(make_executor<0>(), []() -> auto { return std::numbers::pi; });
+    auto f3 = async(make_executor<0>(), []() -> auto { return std::string("Don't panic!"); });
+    auto f4 = async(make_executor<0>(), []() -> auto { return std::vector<size_t>(2, 3); });
 
     sut = when_all(
         make_executor<1>(),
-        [](int x1, double x2, const std::string& x3, const std::vector<size_t>& x4) {
+        [](int x1, double x2, const std::string& x3, const std::vector<size_t>& x4) -> auto {
             std::stringstream st;
             st << x1 << " " << x2 << " " << x3 << " " << x4[0] << " " << x4[1];
             return st.str();
@@ -216,7 +218,7 @@ TEST_CASE_FIXTURE(test_fixture<std::string>, "future_when_all_args_with_differen
     check_valid_future(sut);
     wait_until_future_completed(copy(sut));
 
-    REQUIRE((*sut.get_try() == std::string("1 3.1415 Don't panic! 3 3")));
+    REQUIRE((*sut.get_try() == std::string("1 3.14159 Don't panic! 3 3")));
     REQUIRE(custom_scheduler<0>::usage_counter() >= 4);
     REQUIRE(custom_scheduler<1>::usage_counter() >= 1);
 }
@@ -227,7 +229,7 @@ TEST_CASE_FIXTURE(test_fixture<std::string>, "future_when_all_args_with_differen
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_failure_with_one_element") {
     auto f1 = async(make_executor<0>(), []() -> int { throw test_exception("failure"); });
-    sut = when_all(make_executor<1>(), [](auto x) { return x + x; }, f1);
+    sut = when_all(make_executor<1>(), [](auto x) -> auto { return x + x; }, f1);
 
     wait_until_future_fails<test_exception>(copy(sut));
 
@@ -237,15 +239,15 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_failure_with_one_
 }
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_many_elements_one_failing") {
-    auto f1 = async(make_executor<0>(), [] { return 1; });
+    auto f1 = async(make_executor<0>(), []() -> auto { return 1; });
     auto f2 = async(make_executor<0>(), []() -> int { throw test_exception("failure"); });
-    auto f3 = async(make_executor<0>(), [] { return 3; });
-    auto f4 = async(make_executor<0>(), [] { return 5; });
+    auto f3 = async(make_executor<0>(), []() -> auto { return 3; });
+    auto f4 = async(make_executor<0>(), []() -> auto { return 5; });
 
     sut = when_all(
         make_executor<1>(),
-        [](int x1, int x2, int x3, int x4) { return 7 * x1 + 11 * x2 + 13 * x3 + 17 * x4; }, f1, f2,
-        f3, f4);
+        [](int x1, int x2, int x3, int x4) -> auto { return 7 * x1 + 11 * x2 + 13 * x3 + 17 * x4; },
+        f1, f2, f3, f4);
 
     wait_until_future_fails<test_exception>(copy(sut));
 
@@ -262,8 +264,8 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_many_element
 
     sut = when_all(
         make_executor<1>(),
-        [](int x1, int x2, int x3, int x4) { return 7 * x1 + 11 * x2 + 13 * x3 + 17 * x4; }, f1, f2,
-        f3, f4);
+        [](int x1, int x2, int x3, int x4) -> auto { return 7 * x1 + 11 * x2 + 13 * x3 + 17 * x4; },
+        f1, f2, f3, f4);
 
     wait_until_future_fails<test_exception>(copy(sut));
 
@@ -274,14 +276,14 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_args_int_with_many_element
 
 TEST_CASE_FIXTURE(test_fixture<std::string>,
                   "future_when_all_args_with_different_types_one_failing") {
-    auto f1 = async(make_executor<0>(), [] { return 1; });
-    auto f2 = async(make_executor<0>(), [] { return 3.1415; });
+    auto f1 = async(make_executor<0>(), []() -> auto { return 1; });
+    auto f2 = async(make_executor<0>(), []() -> auto { return std::numbers::pi; });
     auto f3 = async(make_executor<0>(), []() -> std::string { throw test_exception("failure"); });
-    auto f4 = async(make_executor<0>(), [] { return std::vector<size_t>(2, 3); });
+    auto f4 = async(make_executor<0>(), []() -> auto { return std::vector<size_t>(2, 3); });
 
     sut = when_all(
         make_executor<1>(),
-        [](int x1, double x2, const std::string& x3, const std::vector<size_t>& x4) {
+        [](int x1, double x2, const std::string& x3, const std::vector<size_t>& x4) -> auto {
             std::stringstream st;
             st << x1 << " " << x2 << " " << x3 << " " << x4[0] << " " << x4[1];
             return st.str();
@@ -305,7 +307,7 @@ TEST_CASE_FIXTURE(test_fixture<std::string>,
 
     sut = when_all(
         make_executor<1>(),
-        [](int x1, double x2, const std::string& x3, const std::vector<size_t>& x4) {
+        [](int x1, double x2, const std::string& x3, const std::vector<size_t>& x4) -> auto {
             std::stringstream st;
             st << x1 << " " << x2 << " " << x3 << " " << x4[0] << " " << x4[1];
             return st.str();

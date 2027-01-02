@@ -22,6 +22,9 @@
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -64,8 +67,11 @@ auto unwrap(T& val) -> T& {
     return val;
 }
 
+/// Returns a reference to `val`.
 template <typename T>
 auto unwrap(const T& val) -> const T& {
+    // The returned borrow must not outlive the argument.
+    // NOLINTNEXTLINE(bugprone-return-const-ref-from-parameter)
     return val;
 }
 

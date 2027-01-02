@@ -32,7 +32,7 @@ using namespace future_test_helper;
 TEST_CASE_FIXTURE(test_fixture<void>, "future_void_single_task") {
     int p = 0;
 
-    sut = async(make_executor<0>(), [&_p = p] { _p = 42; });
+    sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; });
 
     check_valid_future(sut);
     wait_until_future_completed(std::move(sut));
@@ -44,7 +44,7 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_single_task") {
 TEST_CASE_FIXTURE(test_fixture<void>, "future_void_single_task_detached") {
     atomic_int p{0};
     {
-        auto detached = async(make_executor<0>(), [&_p = p] { _p = 42; });
+        auto detached = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; });
         std::move(detached).detach();
     }
     while (p.load() != 42) {
@@ -64,7 +64,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_two_tasks_with_same_scheduler
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }).then([&_p = p] { _p += 42; });
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }).then([&_p = p]() -> auto {
+            _p += 42;
+        });
 
         check_valid_future(sut);
         wait_until_future_completed(std::move(sut));
@@ -75,7 +77,8 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_two_tasks_with_same_scheduler
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }) | [&_p = p] { _p += 42; };
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }) |
+              [&_p = p]() -> auto { _p += 42; };
 
         check_valid_future(sut);
         wait_until_future_completed(std::move(sut));
@@ -88,9 +91,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_two_tasks_with_same_scheduler
 TEST_CASE_FIXTURE(test_fixture<void>, "future_void_two_tasks_with_same_scheduler_then_on_lvalue") {
     {
         atomic_int p{0};
-        auto interim = async(make_executor<0>(), [&_p = p] { _p = 42; });
+        auto interim = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; });
 
-        sut = interim.then([&_p = p] { _p += 42; });
+        sut = interim.then([&_p = p]() -> auto { _p += 42; });
 
         check_valid_future(sut);
         wait_until_future_completed(std::move(sut));
@@ -100,9 +103,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_two_tasks_with_same_scheduler
     }
     {
         atomic_int p{0};
-        auto interim = async(make_executor<0>(), [&_p = p] { _p = 42; });
+        auto interim = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; });
 
-        sut = interim | [&_p = p] { _p += 42; };
+        sut = interim | [&_p = p]() -> auto { _p += 42; };
 
         check_valid_future(sut);
         wait_until_future_completed(std::move(sut));
@@ -116,7 +119,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_int_void_two_tasks_with_same_sched
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [] { return 42; }).then([&_p = p](auto x) { _p = x + 42; });
+        sut = async(make_executor<0>(), []() -> auto {
+                  return 42;
+              }).then([&_p = p](auto x) -> auto { _p = x + 42; });
         check_valid_future(sut);
 
         wait_until_future_completed(std::move(sut));
@@ -127,7 +132,8 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_int_void_two_tasks_with_same_sched
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [] { return 42; }) | [&_p = p](auto x) { _p = x + 42; };
+        sut = async(make_executor<0>(), []() -> auto { return 42; }) |
+              [&_p = p](auto x) -> auto { _p = x + 42; };
         check_valid_future(sut);
 
         wait_until_future_completed(std::move(sut));
@@ -141,9 +147,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_int_void_two_tasks_with_different_
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [] {
+        sut = async(make_executor<0>(), []() -> auto {
                   return 42;
-              }).then(make_executor<1>(), [&_p = p](auto x) { _p = x + 42; });
+              }).then(make_executor<1>(), [&_p = p](auto x) -> auto { _p = x + 42; });
         check_valid_future(sut);
 
         wait_until_future_completed(std::move(sut));
@@ -155,8 +161,8 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_int_void_two_tasks_with_different_
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [] { return 42; }) |
-              (executor{make_executor<1>()} & [&_p = p](auto x) { _p = x + 42; });
+        sut = async(make_executor<0>(), []() -> auto { return 42; }) |
+              (executor{make_executor<1>()} & [&_p = p](auto x) -> auto { _p = x + 42; });
 
         check_valid_future(sut);
 
@@ -172,9 +178,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_two_tasks_with_different_sche
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }).then(make_executor<1>(), [&_p = p] {
-            _p += 42;
-        });
+        sut = async(make_executor<0>(), [&_p = p]() -> auto {
+                  _p = 42;
+              }).then(make_executor<1>(), [&_p = p]() -> auto { _p += 42; });
         check_valid_future(sut);
 
         wait_until_future_completed(std::move(sut));
@@ -190,8 +196,8 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_two_tasks_with_different_sche
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }) |
-              (executor{make_executor<1>()} & [&_p = p] { _p += 42; });
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }) |
+              (executor{make_executor<1>()} & [&_p = p]() -> auto { _p += 42; });
 
         check_valid_future(sut);
 
@@ -216,9 +222,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_Y_formation_tasks_with_same_s
         int r1 = 0;
         int r2 = 0;
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; });
-        auto f1 = sut.then([&_p = p, &_r = r1] { _r = 42 + _p; });
-        auto f2 = sut.then([&_p = p, &_r = r2] { _r = 4711 + _p; });
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; });
+        auto f1 = sut.then([&_p = p, &_r = r1]() -> auto { _r = 42 + _p; });
+        auto f2 = sut.then([&_p = p, &_r = r2]() -> auto { _r = 4711 + _p; });
 
         check_valid_future(sut, f1, f2);
         wait_until_future_completed(std::move(f1), std::move(f2));
@@ -232,9 +238,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_void_Y_formation_tasks_with_same_s
         int r1 = 0;
         int r2 = 0;
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; });
-        auto f1 = sut | [&_p = p, &_r = r1] { _r = 42 + _p; };
-        auto f2 = sut | [&_p = p, &_r = r2] { _r = 4711 + _p; };
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; });
+        auto f1 = sut | [&_p = p, &_r = r1]() -> auto { _r = 42 + _p; };
+        auto f2 = sut | [&_p = p, &_r = r2]() -> auto { _r = 4711 + _p; };
 
         check_valid_future(sut, f1, f2);
         wait_until_future_completed(std::move(f1), std::move(f2));
@@ -250,8 +256,8 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_void") {
         bool first{false};
         bool second{false};
 
-        sut = async(make_executor<0>(), [&] { first = true; }).then([&] {
-            return async(make_executor<0>(), [&] { second = true; });
+        sut = async(make_executor<0>(), [&]() -> auto { first = true; }).then([&]() -> auto {
+            return async(make_executor<0>(), [&]() -> auto { second = true; });
         });
 
         wait_until_future_completed(std::move(sut));
@@ -263,8 +269,8 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_void") {
         bool first{false};
         bool second{false};
 
-        sut = async(make_executor<0>(), [&] { first = true; }) |
-              [&] { return async(make_executor<0>(), [&] { second = true; }); };
+        sut = async(make_executor<0>(), [&]() -> auto { first = true; }) |
+              [&]() -> auto { return async(make_executor<0>(), [&]() -> auto { second = true; }); };
 
         wait_until_future_completed(std::move(sut));
 
@@ -279,13 +285,13 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_int_to_void") {
         atomic_bool second{false};
         atomic_int result{0};
 
-        sut = async(default_executor, [&_flag = first] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return 42;
-              }).then([&_flag = second, &_result = result](auto x) {
+              }).then([&_flag = second, &_result = result](auto x) -> auto {
             return async(
                 default_executor,
-                [&_flag, &_result](auto x) {
+                [&_flag, &_result](auto x) -> auto {
                     _flag = true;
                     _result = x + 42;
                 },
@@ -304,19 +310,19 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_int_to_void") {
         atomic_int result{0};
 
         sut = async(default_executor,
-                    [&_flag = first] {
+                    [&_flag = first]() -> auto {
                         _flag = true;
                         return 42;
                     }) |
-              [&_flag = second, &_result = result](auto x) {
-                  return async(
-                      default_executor,
-                      [&_flag, &_result](auto x) {
-                          _flag = true;
-                          _result = x + 42;
-                      },
-                      x);
-              };
+              [&_flag = second, &_result = result](auto x) -> auto {
+            return async(
+                default_executor,
+                [&_flag, &_result](auto x) -> auto {
+                    _flag = true;
+                    _result = x + 42;
+                },
+                x);
+        };
 
         wait_until_future_completed(std::move(sut));
 
@@ -331,12 +337,13 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_move_only_to_void") {
         atomic_bool first{false};
         move_only result;
 
-        sut = async(default_executor, [&_flag = first] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_result = result](auto&& x) {
+              }).then([&_result = result](auto&& x) -> auto {
             return async(
-                default_executor, [&_result](auto&& x) { _result = std::forward<decltype(x)>(x); },
+                default_executor,
+                [&_result](auto&& x) -> auto { _result = std::forward<decltype(x)>(x); },
                 std::forward<move_only>(x));
         });
 
@@ -349,13 +356,13 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_move_only_to_void") {
         bool first{false};
         move_only result;
 
-        sut = async(immediate_executor, [&_flag = first] {
+        sut = async(immediate_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_result = result](auto&& x) {
+              }).then([&_result = result](auto&& x) -> auto {
             return async(
                 immediate_executor,
-                [&_result](auto&& x) { _result = std::forward<decltype(x)>(x); },
+                [&_result](auto&& x) -> auto { _result = std::forward<decltype(x)>(x); },
                 std::forward<move_only>(x));
         });
 
@@ -367,7 +374,7 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_move_only_to_void") {
 }
 
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>, "future_non_copyable_single_task") {
-    sut = async(make_executor<0>(), [] { return move_only(42); });
+    sut = async(make_executor<0>(), []() -> auto { return move_only(42); });
 
     check_valid_future(sut);
     auto result = await(std::move(sut));
@@ -379,20 +386,20 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>, "future_non_copyable_single_ta
 TEST_CASE_FIXTURE(test_fixture<void>, "future_then_non_copyable_detach") {
     atomic_bool check{false};
     {
-        async(make_executor<0>(), [&_check = check] {
+        async(make_executor<0>(), [&_check = check]() -> auto {
             _check = true;
             return move_only(42);
         }).detach();
     }
     while (!check) {
-        invoke_waiting([] { this_thread::sleep_for(chrono::milliseconds(1)); });
+        invoke_waiting([]() -> auto { this_thread::sleep_for(chrono::milliseconds(1)); });
     }
 }
 
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>, "future_non_copyable_capture") {
     move_only m{42};
 
-    sut = async(make_executor<0>(), [&_m = m] { return move_only(_m.member()); });
+    sut = async(make_executor<0>(), [&_m = m]() -> auto { return move_only(_m.member()); });
 
     check_valid_future(sut);
     auto result = await(std::move(sut));
@@ -405,8 +412,9 @@ TEST_CASE_FIXTURE(
     test_fixture<stlab::move_only>,
     "future_copyable_with_non_copyable_as_continuation_with_same_scheduler_then_on_rvalue") {
     {
-        sut =
-            async(make_executor<0>(), [] { return 42; }).then([](auto x) { return move_only(x); });
+        sut = async(make_executor<0>(), []() -> auto { return 42; }).then([](auto x) -> auto {
+            return move_only(x);
+        });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -415,7 +423,8 @@ TEST_CASE_FIXTURE(
         REQUIRE(custom_scheduler<0>::usage_counter() >= 1);
     }
     {
-        sut = async(make_executor<0>(), [] { return 42; }) | [](auto x) { return move_only(x); };
+        sut = async(make_executor<0>(), []() -> auto { return 42; }) |
+              [](auto x) -> auto { return move_only(x); };
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -429,9 +438,9 @@ TEST_CASE_FIXTURE(
     test_fixture<stlab::move_only>,
     "future_copyable_with_non_copyable_as_continuation_with_different_scheduler_then_on_rvalue") {
     {
-        sut = async(make_executor<0>(), [] { return 42; }).then(make_executor<1>(), [](auto x) {
-            return move_only(x);
-        });
+        sut = async(make_executor<0>(), []() -> auto {
+                  return 42;
+              }).then(make_executor<1>(), [](auto x) -> auto { return move_only(x); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -445,8 +454,8 @@ TEST_CASE_FIXTURE(
     custom_scheduler<1>::reset();
 
     {
-        sut = async(make_executor<0>(), [] { return 42; }) |
-              (executor{make_executor<1>()} & [](auto x) { return move_only(x); });
+        sut = async(make_executor<0>(), []() -> auto { return 42; }) |
+              (executor{make_executor<1>()} & [](auto x) -> auto { return move_only(x); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -461,9 +470,9 @@ TEST_CASE_FIXTURE(
     test_fixture<stlab::move_only>,
     "future_copyable_with_non_copyable_as_continuation_with_same_scheduler_then_on_lvalue") {
     {
-        auto interim = async(make_executor<0>(), [] { return 42; });
+        auto interim = async(make_executor<0>(), []() -> auto { return 42; });
 
-        sut = interim.then([](auto x) { return move_only(x); });
+        sut = interim.then([](auto x) -> auto { return move_only(x); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -472,9 +481,9 @@ TEST_CASE_FIXTURE(
         REQUIRE(custom_scheduler<0>::usage_counter() >= 1);
     }
     {
-        auto interim = async(make_executor<0>(), [] { return 42; });
+        auto interim = async(make_executor<0>(), []() -> auto { return 42; });
 
-        sut = interim | [](auto x) { return move_only(x); };
+        sut = interim | [](auto x) -> auto { return move_only(x); };
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -488,9 +497,9 @@ TEST_CASE_FIXTURE(
     test_fixture<stlab::move_only>,
     "future_copyable_with_non_copyable_as_continuation_with_different_scheduler_then_on_lvalue") {
     {
-        auto interim = async(make_executor<0>(), [] { return 42; });
+        auto interim = async(make_executor<0>(), []() -> auto { return 42; });
 
-        sut = interim.then(make_executor<1>(), [](auto x) { return move_only(x); });
+        sut = interim.then(make_executor<1>(), [](auto x) -> auto { return move_only(x); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -502,9 +511,10 @@ TEST_CASE_FIXTURE(
     custom_scheduler<0>::reset();
     custom_scheduler<1>::reset();
     {
-        auto interim = async(make_executor<0>(), [] { return 42; });
+        auto interim = async(make_executor<0>(), []() -> auto { return 42; });
 
-        sut = interim | (executor{make_executor<1>()} & [](auto x) { return move_only(x); });
+        sut =
+            interim | (executor{make_executor<1>()} & [](auto x) -> auto { return move_only(x); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -518,9 +528,9 @@ TEST_CASE_FIXTURE(
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_non_copyable_as_continuation_with_same_scheduler_then_on_rvalue") {
     {
-        sut = async(make_executor<0>(), [] { return move_only(42); }).then([](auto&& x) {
-            return move_only(x.member() * 2);
-        });
+        sut = async(make_executor<0>(), []() -> auto {
+                  return move_only(42);
+              }).then([](auto&& x) -> auto { return move_only(x.member() * 2); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -529,8 +539,8 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
         REQUIRE(custom_scheduler<0>::usage_counter() >= 1);
     }
     {
-        sut = async(make_executor<0>(), [] { return move_only(42); }) |
-              [](auto&& x) { return move_only(x.member() * 2); };
+        sut = async(make_executor<0>(), []() -> auto { return move_only(42); }) |
+              [](auto&& x) -> auto { return move_only(x.member() * 2); };
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -543,9 +553,9 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_non_copyable_as_continuation_with_different_scheduler_then_on_rvalue") {
     {
-        sut = async(make_executor<0>(), [] {
+        sut = async(make_executor<0>(), []() -> auto {
                   return move_only(42);
-              }).then(make_executor<1>(), [](auto x) { return move_only(x.member() * 2); });
+              }).then(make_executor<1>(), [](auto x) -> auto { return move_only(x.member() * 2); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -559,8 +569,9 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
     custom_scheduler<1>::reset();
 
     {
-        sut = async(make_executor<0>(), [] { return move_only(42); }) |
-              (executor{make_executor<1>()} & [](auto x) { return move_only(x.member() * 2); });
+        sut = async(make_executor<0>(), []() -> auto { return move_only(42); }) |
+              (executor{make_executor<1>()} &
+                   [](auto x) -> auto { return move_only(x.member() * 2); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -574,8 +585,9 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_async_move_only_move_captured_to_result") {
     {
-        sut =
-            async(make_executor<0>(), [] { return move_only{42}; }).then([](auto x) { return x; });
+        sut = async(make_executor<0>(), []() -> auto {
+                  return move_only{42};
+              }).then([](auto x) -> auto { return x; });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -584,7 +596,8 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
         REQUIRE(custom_scheduler<0>::usage_counter() >= 1);
     }
     {
-        sut = async(make_executor<0>(), [] { return move_only{42}; }) | [](auto x) { return x; };
+        sut = async(make_executor<0>(), []() -> auto { return move_only{42}; }) |
+              [](auto x) -> auto { return x; };
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -598,7 +611,7 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_async_moving_move_only_capture_to_result") {
     move_only m{42};
 
-    sut = async(make_executor<0>(), [&_m = m] { return std::move(_m); });
+    sut = async(make_executor<0>(), [&_m = m]() -> auto { return std::move(_m); });
 
     check_valid_future(sut);
     auto result = await(std::move(sut));
@@ -611,7 +624,7 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_async_mutable_move_move_only_capture_to_result") {
     move_only m{42};
 
-    sut = async(make_executor<0>(), [&_m = m]() { return std::move(_m); });
+    sut = async(make_executor<0>(), [&_m = m]() -> auto { return std::move(_m); });
 
     check_valid_future(sut);
     auto result = await(std::move(sut));
@@ -624,9 +637,9 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
                   "future_continuation_moving_move_only_capture_to_result") {
     move_only m{42};
 
-    sut = async(make_executor<0>(), [] { return move_only{10}; }).then([&_m = m](auto) {
-        return std::move(_m);
-    });
+    sut = async(make_executor<0>(), []() -> auto {
+              return move_only{10};
+          }).then([&_m = m](auto) -> auto { return std::move(_m); });
 
     check_valid_future(sut);
     auto result = await(std::move(sut));
@@ -640,9 +653,9 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
     {
         move_only m{42};
 
-        sut = async(make_executor<0>(), []() { return move_only{10}; }).then([&_m = m](auto) {
-            return std::move(_m);
-        });
+        sut = async(make_executor<0>(), []() -> auto {
+                  return move_only{10};
+              }).then([&_m = m](auto) -> auto { return std::move(_m); });
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -653,8 +666,8 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
     {
         move_only m{42};
 
-        sut = async(make_executor<0>(), []() { return move_only{10}; }) |
-              [&_m = m](auto) { return std::move(_m); };
+        sut = async(make_executor<0>(), []() -> auto { return move_only{10}; }) |
+              [&_m = m](auto) -> auto { return std::move(_m); };
 
         check_valid_future(sut);
         auto result = await(std::move(sut));
@@ -669,13 +682,13 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>, "reduction_future_move_only_to
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_flag = second](auto&& x) {
+              }).then([&_flag = second](auto&& x) -> auto {
             return async(
                 default_executor,
-                [&_flag](auto&& x) {
+                [&_flag](auto&& x) -> auto {
                     _flag = true;
                     return std::forward<move_only>(x);
                 },
@@ -692,13 +705,13 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>, "reduction_future_move_only_to
         bool first{false};
         bool second{false};
 
-        sut = async(immediate_executor, [&_flag = first] {
+        sut = async(immediate_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_flag = second](auto&& x) {
+              }).then([&_flag = second](auto&& x) -> auto {
             return async(
                 immediate_executor,
-                [&_flag](auto&& x) {
+                [&_flag](auto&& x) -> auto {
                     _flag = true;
                     return std::forward<move_only>(x);
                 },
@@ -725,13 +738,13 @@ struct smart_test<test, std::vector<T, A>> : test<T> {};
 TEST_CASE_FIXTURE(test_fixture<std::vector<stlab::move_only>>,
                   "future_continuation_async_move_only_container") {
     {
-        sut = async(make_executor<0>(), []() {
+        sut = async(make_executor<0>(), []() -> auto {
                   std::vector<move_only> result;
                   result.emplace_back(10);
                   result.emplace_back(42);
 
                   return result;
-              }).then([](auto x) {
+              }).then([](auto x) -> auto {
             x.emplace_back(50);
             return x;
         });
@@ -747,17 +760,17 @@ TEST_CASE_FIXTURE(test_fixture<std::vector<stlab::move_only>>,
     }
     {
         sut = async(make_executor<0>(),
-                    []() {
+                    []() -> auto {
                         std::vector<move_only> result;
                         result.emplace_back(10);
                         result.emplace_back(42);
 
                         return result;
                     }) |
-              [](auto x) {
-                  x.emplace_back(50);
-                  return x;
-              };
+              [](auto x) -> auto {
+            x.emplace_back(50);
+            return x;
+        };
 
         check_valid_future(sut);
         auto result = stlab::await(std::move(sut));
@@ -771,7 +784,7 @@ TEST_CASE_FIXTURE(test_fixture<std::vector<stlab::move_only>>,
 }
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_int_single_task") {
-    sut = async(make_executor<0>(), [] { return 42; });
+    sut = async(make_executor<0>(), []() -> auto { return 42; });
 
     check_valid_future(sut);
     wait_until_future_completed(copy(sut));
@@ -781,7 +794,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_single_task") {
 }
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_int_single_task_get_try_on_rvalue") {
-    sut = async(make_executor<0>(), [] { return 42; });
+    sut = async(make_executor<0>(), []() -> auto { return 42; });
 
     auto test_result_1 = std::move(sut).get_try(); // test for r-value implementation
     (void)test_result_1;
@@ -796,20 +809,22 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_single_task_get_try_on_rvalue")
 TEST_CASE_FIXTURE(test_fixture<void>, "future_int_single_task_detached") {
     atomic_bool check{false};
     {
-        auto detached = async(make_executor<0>(), [&_check = check] {
+        auto detached = async(make_executor<0>(), [&_check = check]() -> auto {
             _check = true;
             return 42;
         });
         std::move(detached).detach();
     }
     while (!check) {
-        invoke_waiting([] { this_thread::sleep_for(chrono::milliseconds(1)); });
+        invoke_waiting([]() -> auto { this_thread::sleep_for(chrono::milliseconds(1)); });
     }
 }
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_with_same_scheduler_then_on_rvalue") {
     {
-        sut = async(make_executor<0>(), [] { return 42; }).then([](auto x) { return x + 42; });
+        sut = async(make_executor<0>(), []() -> auto { return 42; }).then([](auto x) -> auto {
+            return x + 42;
+        });
 
         check_valid_future(sut);
         wait_until_future_completed(copy(sut));
@@ -818,7 +833,8 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_with_same_scheduler_t
         REQUIRE(custom_scheduler<0>::usage_counter() >= 2);
     }
     {
-        sut = async(make_executor<0>(), [] { return 42; }) | [](auto x) { return x + 42; };
+        sut = async(make_executor<0>(), []() -> auto { return 42; }) |
+              [](auto x) -> auto { return x + 42; };
 
         check_valid_future(sut);
         wait_until_future_completed(copy(sut));
@@ -830,9 +846,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_with_same_scheduler_t
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_with_same_scheduler_then_on_lvalue") {
     {
-        auto interim = async(make_executor<0>(), [] { return 42; });
+        auto interim = async(make_executor<0>(), []() -> auto { return 42; });
 
-        sut = interim.then([](auto x) { return x + 42; });
+        sut = interim.then([](auto x) -> auto { return x + 42; });
 
         check_valid_future(sut);
         wait_until_future_completed(copy(sut));
@@ -841,9 +857,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_with_same_scheduler_t
         REQUIRE(custom_scheduler<0>::usage_counter() >= 2);
     }
     {
-        auto interim = async(make_executor<0>(), [] { return 42; });
+        auto interim = async(make_executor<0>(), []() -> auto { return 42; });
 
-        sut = interim | [](auto x) { return x + 42; };
+        sut = interim | [](auto x) -> auto { return x + 42; };
 
         check_valid_future(sut);
         wait_until_future_completed(copy(sut));
@@ -854,9 +870,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_with_same_scheduler_t
 }
 
 TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_with_different_scheduler") {
-    sut = async(make_executor<0>(), [] { return 42; }).then(make_executor<1>(), [](auto x) {
-        return x + 42;
-    });
+    sut = async(make_executor<0>(), []() -> auto {
+              return 42;
+          }).then(make_executor<1>(), [](auto x) -> auto { return x + 42; });
 
     check_valid_future(sut);
     wait_until_future_completed(copy(sut));
@@ -870,7 +886,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_void_int_two_tasks_with_same_schedu
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }).then([&_p = p] {
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }).then([&_p = p]() -> auto {
             _p += 42;
             return _p.load();
         });
@@ -884,7 +900,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_void_int_two_tasks_with_same_schedu
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }) | [&_p = p] {
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }) | [&_p = p]() -> auto {
             _p += 42;
             return _p.load();
         };
@@ -900,7 +916,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_void_int_two_tasks_with_same_schedu
 TEST_CASE_FIXTURE(test_fixture<int>, "future_void_int_two_tasks_with_different_scheduler") {
     atomic_int p{0};
 
-    sut = async(make_executor<0>(), [&_p = p] { _p = 42; }).then(make_executor<1>(), [&_p = p] {
+    sut = async(make_executor<0>(), [&_p = p]() -> auto {
+              _p = 42;
+          }).then(make_executor<1>(), [&_p = p]() -> auto {
         _p += 42;
         return _p.load();
     });
@@ -918,11 +936,11 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_void_int_two_tasks_with_different_s
 */
 TEST_CASE_FIXTURE(test_fixture<int>, "future_int_three_tasks_with_same_scheduler") {
     {
-        sut = async(make_executor<0>(), [] {
+        sut = async(make_executor<0>(), []() -> auto {
                   return 42;
-              }).then([](auto x) {
+              }).then([](auto x) -> auto {
                     return x + 42;
-                }).then([](auto x) { return x + 42; });
+                }).then([](auto x) -> auto { return x + 42; });
 
         check_valid_future(sut);
         wait_until_future_completed(copy(sut));
@@ -931,8 +949,8 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_three_tasks_with_same_scheduler
         REQUIRE(custom_scheduler<0>::usage_counter() >= 3);
     }
     {
-        sut = async(make_executor<0>(), [] { return 42; }) | [](auto x) { return x + 42; } |
-              [](auto x) { return x + 42; };
+        sut = async(make_executor<0>(), []() -> auto { return 42; }) |
+              [](auto x) -> auto { return x + 42; } | [](auto x) -> auto { return x + 42; };
 
         check_valid_future(sut);
         wait_until_future_completed(copy(sut));
@@ -951,9 +969,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_three_tasks_with_same_scheduler
 */
 TEST_CASE_FIXTURE(test_fixture<int>, "future_int_Y_formation_tasks_with_same_scheduler") {
     {
-        sut = async(make_executor<0>(), [] { return 42; });
-        auto f1 = sut.then([](auto x) { return x + 42; });
-        auto f2 = sut.then([](auto x) { return x + 4177; });
+        sut = async(make_executor<0>(), []() -> auto { return 42; });
+        auto f1 = sut.then([](auto x) -> auto { return x + 42; });
+        auto f2 = sut.then([](auto x) -> auto { return x + 4177; });
 
         check_valid_future(sut, f1, f2);
         wait_until_future_completed(copy(f1), copy(f2));
@@ -963,9 +981,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_Y_formation_tasks_with_same_sch
         REQUIRE(custom_scheduler<0>::usage_counter() >= 3);
     }
     {
-        sut = async(make_executor<0>(), [] { return 42; });
-        auto f1 = sut | [](auto x) { return x + 42; };
-        auto f2 = sut | [](auto x) { return x + 4177; };
+        sut = async(make_executor<0>(), []() -> auto { return 42; });
+        auto f1 = sut | [](auto x) -> auto { return x + 42; };
+        auto f2 = sut | [](auto x) -> auto { return x + 4177; };
 
         check_valid_future(sut, f1, f2);
         wait_until_future_completed(copy(f1), copy(f2));
@@ -981,8 +999,10 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_void_to_int") {
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] { _flag = true; }).then([&_flag = second] {
-            return async(default_executor, [&_flag] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
+                  _flag = true;
+              }).then([&_flag = second]() -> auto {
+            return async(default_executor, [&_flag]() -> auto {
                 _flag = true;
                 return 42;
             });
@@ -998,8 +1018,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_void_to_int") {
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] { _flag = true; }) | [&_flag = second] {
-            return async(default_executor, [&_flag] {
+        sut = async(default_executor, [&_flag = first]() -> auto { _flag = true; }) |
+              [&_flag = second]() -> auto {
+            return async(default_executor, [&_flag]() -> auto {
                 _flag = true;
                 return 42;
             });
@@ -1018,13 +1039,13 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_int_to_int") {
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return 42;
-              }).then([&_flag = second](auto x) {
+              }).then([&_flag = second](auto x) -> auto {
             return async(
                 default_executor,
-                [&_flag](auto x) {
+                [&_flag](auto x) -> auto {
                     _flag = true;
                     return x + 42;
                 },
@@ -1042,19 +1063,19 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_int_to_int") {
         atomic_bool second{false};
 
         sut = async(default_executor,
-                    [&_flag = first] {
+                    [&_flag = first]() -> auto {
                         _flag = true;
                         return 42;
                     }) |
-              [&_flag = second](auto x) {
-                  return async(
-                      default_executor,
-                      [&_flag](auto x) {
-                          _flag = true;
-                          return x + 42;
-                      },
-                      x);
-              };
+              [&_flag = second](auto x) -> auto {
+            return async(
+                default_executor,
+                [&_flag](auto x) -> auto {
+                    _flag = true;
+                    return x + 42;
+                },
+                x);
+        };
 
         wait_until_future_completed(copy(sut));
 
@@ -1069,7 +1090,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_int_to_int") {
 // ----------------------------------------------------------------------------
 
 TEST_CASE_FIXTURE(test_fixture<void>, "future_void_single_task_error") {
-    sut = async(make_executor<0>(), [] { throw test_exception("failure"); });
+    sut = async(make_executor<0>(), []() -> auto { throw test_exception("failure"); });
 
     wait_until_future_fails<test_exception>(copy(sut));
     check_failure<test_exception>(sut, "failure");
@@ -1081,9 +1102,9 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [] { throw test_exception("failure"); }).then([&_p = p] {
-            _p = 42;
-        });
+        sut = async(make_executor<0>(), []() -> auto {
+                  throw test_exception("failure");
+              }).then([&_p = p]() -> auto { _p = 42; });
 
         wait_until_future_fails<test_exception>(copy(sut));
         check_failure<test_exception>(sut, "failure");
@@ -1093,8 +1114,8 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [] { throw test_exception("failure"); }) |
-              [&_p = p] { _p = 42; };
+        sut = async(make_executor<0>(), []() -> auto { throw test_exception("failure"); }) |
+              [&_p = p]() -> auto { _p = 42; };
 
         wait_until_future_fails<test_exception>(copy(sut));
         check_failure<test_exception>(sut, "failure");
@@ -1108,7 +1129,7 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }).then([&_p = p] {
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }).then([&_p = p]() -> auto {
             (void)_p;
             throw test_exception("failure");
         });
@@ -1122,7 +1143,7 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }) | [&_p = p] {
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }) | [&_p = p]() -> auto {
             (void)_p;
             throw test_exception("failure");
         };
@@ -1140,8 +1161,10 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_void_to_void_error") {
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] { _flag = true; }).then([&_flag = second] {
-            return async(default_executor, [&_flag] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
+                  _flag = true;
+              }).then([&_flag = second]() -> auto {
+            return async(default_executor, [&_flag]() -> auto {
                 _flag = true;
                 throw test_exception("failure");
             });
@@ -1156,8 +1179,9 @@ TEST_CASE_FIXTURE(test_fixture<void>, "reduction_future_void_to_void_error") {
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] { _flag = true; }) | [&_flag = second] {
-            return async(default_executor, [&_flag] {
+        sut = async(default_executor, [&_flag = first]() -> auto { _flag = true; }) |
+              [&_flag = second]() -> auto {
+            return async(default_executor, [&_flag]() -> auto {
                 _flag = true;
                 throw test_exception("failure");
             });
@@ -1176,13 +1200,13 @@ TEST_CASE_FIXTURE(test_fixture<void>,
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_check = second](auto&& x) {
+              }).then([&_check = second](auto&& x) -> auto {
             return async(
                 default_executor,
-                [&_check](auto&&) {
+                [&_check](auto&&) -> auto {
                     _check = true;
                     throw test_exception("failure");
                 },
@@ -1198,13 +1222,13 @@ TEST_CASE_FIXTURE(test_fixture<void>,
         bool first{false};
         bool second{false};
 
-        sut = async(immediate_executor, [&_flag = first] {
+        sut = async(immediate_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_check = second](auto&& x) {
+              }).then([&_check = second](auto&& x) -> auto {
             return async(
                 immediate_executor,
-                [&_check](auto&&) {
+                [&_check](auto&&) -> auto {
                     _check = true;
                     throw test_exception("failure");
                 },
@@ -1231,7 +1255,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_error_in_1st_task_wit
         custom_scheduler<0>::reset();
         int p = 0;
 
-        sut = async(make_executor<0>(), [] {
+        sut = async(make_executor<0>(), []() -> auto {
                   throw test_exception("failure");
               }).then([&_p = p]() -> int {
             _p = 42;
@@ -1248,7 +1272,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_error_in_1st_task_wit
         custom_scheduler<0>::reset();
         int p = 0;
 
-        sut = async(make_executor<0>(), [] { throw test_exception("failure"); }) |
+        sut = async(make_executor<0>(), []() -> auto { throw test_exception("failure"); }) |
               [&_p = p]() -> int {
             _p = 42;
             return _p;
@@ -1267,7 +1291,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_error_in_2nd_task_wit
         custom_scheduler<0>::reset();
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }).then([]() -> int {
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }).then([]() -> int {
             throw test_exception("failure");
         });
 
@@ -1281,7 +1305,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_int_two_tasks_error_in_2nd_task_wit
         custom_scheduler<0>::reset();
         atomic_int p{0};
 
-        sut = async(make_executor<0>(), [&_p = p] { _p = 42; }) |
+        sut = async(make_executor<0>(), [&_p = p]() -> auto { _p = 42; }) |
               []() -> int { throw test_exception("failure"); };
 
         wait_until_future_fails<test_exception>(copy(sut));
@@ -1344,7 +1368,7 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_void_to_int_error") {
     atomic_bool first{false};
     atomic_bool second{false};
 
-    sut = async(default_executor, [&_flag = first] {
+    sut = async(default_executor, [&_flag = first]() -> auto {
               _flag = true;
           }).then([&_flag = second]() -> future<int> {
         (void)_flag;
@@ -1362,10 +1386,10 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_int_to_int_error") {
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return 42;
-              }).then([&_flag = second](auto x) {
+              }).then([&_flag = second](auto x) -> auto {
             return async(
                 default_executor,
                 [&_flag](auto) -> int {
@@ -1385,19 +1409,19 @@ TEST_CASE_FIXTURE(test_fixture<int>, "reduction_future_int_to_int_error") {
         atomic_bool second{false};
 
         sut = async(default_executor,
-                    [&_flag = first] {
+                    [&_flag = first]() -> auto {
                         _flag = true;
                         return 42;
                     }) |
-              [&_flag = second](auto x) {
-                  return async(
-                      default_executor,
-                      [&_flag](auto) -> int {
-                          _flag = true;
-                          throw test_exception("failure");
-                      },
-                      x);
-              };
+              [&_flag = second](auto x) -> auto {
+            return async(
+                default_executor,
+                [&_flag](auto) -> int {
+                    _flag = true;
+                    throw test_exception("failure");
+                },
+                x);
+        };
 
         wait_until_future_fails<test_exception>(std::move(sut));
 
@@ -1412,10 +1436,10 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
         atomic_bool first{false};
         atomic_bool second{false};
 
-        sut = async(default_executor, [&_flag = first] {
+        sut = async(default_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_flag = second](auto&& x) {
+              }).then([&_flag = second](auto&& x) -> auto {
             return async(
                 default_executor,
                 [&_flag](auto&&) -> move_only {
@@ -1434,10 +1458,10 @@ TEST_CASE_FIXTURE(test_fixture<stlab::move_only>,
         bool first{false};
         bool second{false};
 
-        sut = async(immediate_executor, [&_flag = first] {
+        sut = async(immediate_executor, [&_flag = first]() -> auto {
                   _flag = true;
                   return move_only(42);
-              }).then([&_flag = second](auto&& x) {
+              }).then([&_flag = second](auto&& x) -> auto {
             return async(
                 immediate_executor,
                 [&_flag](auto&&) -> move_only {

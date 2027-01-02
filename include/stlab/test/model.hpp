@@ -30,6 +30,9 @@
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -58,9 +61,9 @@ struct annotate_counters {
     auto remaining() const -> std::size_t { return _copy_ctor + _move_ctor - _dtor + 1; }
 
     void wait(std::size_t count) {
-        stlab::invoke_waiting([&] {
+        stlab::invoke_waiting([&]() -> auto {
             std::unique_lock<std::mutex> lock(_mutex);
-            _condition.wait(lock, [&] { return count == remaining(); });
+            _condition.wait(lock, [&]() -> auto { return count == remaining(); });
         });
     }
 
@@ -135,9 +138,13 @@ struct regular {
     int _x;
 
     explicit regular(int x) : _x(x) { std::cout << _x << " ctor" << '\n'; }
+    // Logging failures remain terminal at this nonthrowing lifetime boundary.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     ~regular() { std::cout << _x << " dtor" << '\n'; }
 
     regular(const regular& rhs) : _x(rhs._x) { std::cout << _x << " copy-ctor" << '\n'; }
+    // Logging failures remain terminal at this nonthrowing lifetime boundary.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     regular(regular&& rhs) noexcept : _x(rhs._x) {
         std::cout << _x << " move-ctor" << '\n';
         rhs._x = 0;
@@ -149,6 +156,8 @@ struct regular {
         _x = rhs._x;
         return *this;
     }
+    // Logging failures remain terminal at this nonthrowing lifetime boundary.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     auto operator=(regular&& rhs) noexcept -> regular& {
         std::cout << _x << " move-assign" << '\n';
         _x = rhs._x;
@@ -156,6 +165,8 @@ struct regular {
         return *this;
     }
 
+    // Logging failures remain terminal at this nonthrowing operation boundary.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     friend inline void swap(regular& lhs, regular& rhs) noexcept {
         std::cout << lhs._x << "/" << rhs._x << " swap " << '\n';
         std::swap(lhs._x, rhs._x);

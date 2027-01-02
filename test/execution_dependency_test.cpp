@@ -12,8 +12,10 @@
 #include <utility>
 
 /// Verifies that linking STLab alone supplies the execution foundation.
-int main() {
-    auto value = stlab::async(stlab::default_executor, [] { return 42; });
+// Uncaught runtime-setup failures terminate this standalone test process.
+// NOLINTNEXTLINE(bugprone-exception-escape)
+auto main() -> int {
+    auto value = stlab::async(stlab::default_executor, []() -> auto { return 42; });
     const auto result = stlab::await(std::move(value));
     stlab::pre_exit();
     return result == 42 ? 0 : 1;

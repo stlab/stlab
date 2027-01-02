@@ -10,7 +10,7 @@
 
 /// @file
 /// Future-combiner tuple vocabulary and compatibility with the generic tuple algorithms.
-#include <stlab/algorithm/tuple.hpp>
+#include <stlab/algorithm/tuple.hpp> // IWYU pragma: export
 #include <stlab/config.hpp>
 
 #include <cstddef>
@@ -19,6 +19,9 @@
 #include <type_traits>
 #include <utility>
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -62,9 +65,10 @@ namespace detail {
 /// - Precondition: Each selected optional contains a value.
 /// - Complexity: One move per selected value and one invocation.
 template <class F, class T, std::size_t... I>
-constexpr decltype(auto) apply_optional_indexed_impl(F&& function,
-                                                     T&& tuple,
-                                                     std::index_sequence<I...>) {
+constexpr auto apply_optional_indexed_impl(F&& function, T&& tuple, std::index_sequence<I...>)
+    -> decltype(auto) {
+    // Forwarding selects each distinct slot's category; it does not move the tuple.
+    // NOLINTNEXTLINE(bugprone-use-after-move)
     return std::forward<F>(function)(std::move(*std::get<I>(std::forward<T>(tuple)))...);
 }
 
@@ -73,7 +77,7 @@ constexpr decltype(auto) apply_optional_indexed_impl(F&& function,
 /// - Precondition: Each selected optional contains a value.
 /// - Complexity: One move per selected value and one invocation.
 template <class Indices, class F, class T>
-constexpr decltype(auto) apply_optional_indexed(F&& function, T&& tuple) {
+constexpr auto apply_optional_indexed(F&& function, T&& tuple) -> decltype(auto) {
     return apply_optional_indexed_impl(std::forward<F>(function), std::forward<T>(tuple),
                                        Indices{});
 }
@@ -111,7 +115,7 @@ using optional_placeholder_tuple =
 ///
 /// - Complexity: One invocation plus the tuple element accesses.
 template <class F, class T>
-constexpr decltype(auto) apply_ignore_placeholders(F&& function, T&& tuple) {
+constexpr auto apply_ignore_placeholders(F&& function, T&& tuple) -> decltype(auto) {
     return std::apply(std::forward<F>(function), std::forward<T>(tuple));
 }
 

@@ -29,7 +29,7 @@ public:
     /// Returns an executor that enqueues tasks in the queue. Cannot outlive
     /// the cooperative_executor.
     auto executor() {
-        return [this](auto&& f) { _tasks.push_back(std::forward<decltype(f)>(f)); };
+        return [this](auto&& f) -> auto { _tasks.push_back(std::forward<decltype(f)>(f)); };
     }
 
     /// Execute one task from the front of the queue. No-op if empty.
@@ -47,8 +47,8 @@ public:
             execute_one();
     }
 
-    bool empty() const noexcept { return _tasks.empty(); }
-    auto size() const noexcept -> std::size_t { return _tasks.size(); }
+    [[nodiscard]] auto empty() const noexcept -> bool { return _tasks.empty(); }
+    [[nodiscard]] auto size() const noexcept -> std::size_t { return _tasks.size(); }
 };
 
 /**************************************************************************************************/

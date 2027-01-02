@@ -11,12 +11,13 @@
 
 #include <stlab/pre_exit.hpp>
 
-int main(int argc, char** argv) {
+// Uncaught harness or runtime-setup failures terminate the test process.
+// NOLINTNEXTLINE(bugprone-exception-escape)
+auto main(int argc, char** argv) -> int {
     doctest::Context ctx;
     ctx.applyCommandLine(argc, argv);
     int res = ctx.run();
-    if (ctx.shouldExit())
-        return res;
+    if (ctx.shouldExit()) return res;
     stlab::pre_exit();
     return res;
 }

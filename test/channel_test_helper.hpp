@@ -25,36 +25,37 @@ namespace channel_test_helper {
 
 class manual_scheduler {
     static std::mutex _mutex;
-    static std::queue<stlab::task<void() noexcept>> _tasks;
+    /// Returns the scheduler's task queue.
+    static auto tasks() -> std::queue<stlab::task<void() noexcept>>&;
 
 public:
     static void clear() {
         lock_t lock(_mutex);
-        while (!_tasks.empty())
-            _tasks.pop();
+        while (!tasks().empty())
+            tasks().pop();
     }
 
     template <typename F>
     void operator()(F&& f) {
         lock_t lock(_mutex);
-        _tasks.push(std::forward<F>(f));
+        tasks().push(std::forward<F>(f));
     }
 
     static void wait_until_queue_size_of(std::size_t n) {
-        while (stlab::scope<lock_t>(_mutex, [&] { return _tasks.size(); }) < n) {
+        while (stlab::scope<lock_t>(_mutex, [&]() -> auto { return tasks().size(); }) < n) {
             stlab::invoke_waiting(
-                [] { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
+                []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
         }
     }
 
     static void run_next_task() {
         lock_t lock(_mutex);
-        if (_tasks.empty()) {
+        if (tasks().empty()) {
             printf("Function lost\n");
             return;
         }
-        auto t = std::move(_tasks.front());
-        _tasks.pop();
+        auto t = std::move(tasks().front());
+        tasks().pop();
         lock.unlock();
         stlab::default_executor(std::move(t));
     }
@@ -63,9 +64,11 @@ public:
 struct channel_test_fixture_base {
     template <typename F>
     void wait_until_done(F&& f) const {
+        // Polling deliberately invokes the same callable in its original category.
+        // NOLINTNEXTLINE(bugprone-use-after-move)
         while (!std::forward<F>(f)()) {
             stlab::invoke_waiting(
-                [] { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
+                []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
         }
     }
 };
@@ -121,7 +124,7 @@ public:
     void wait_until_done(F&& f) const {
         while (!std::forward<F>(f)()) {
             stlab::invoke_waiting(
-                [] { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
+                []() -> auto { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
         }
     }
 };
