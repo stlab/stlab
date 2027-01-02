@@ -68,13 +68,13 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_move_ctor_sender") {
 
     std::atomic_int result{0};
 
-    auto check = _receive[0] | [&](int x) { result = x; };
+    auto check = _receive[0] | [&](int x) -> auto { result = x; };
     auto sut = std::move(_send[0]);
 
     _receive[0].set_ready();
     sut(42);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 }
@@ -85,13 +85,13 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_move_assignment_sende
     stlab::sender<int> sut;
     std::atomic_int result{0};
 
-    auto check = _receive[0] | [&](int x) { result = x; };
+    auto check = _receive[0] | [&](int x) -> auto { result = x; };
     sut = std::move(_send[0]);
 
     _receive[0].set_ready();
     sut(42);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 }
@@ -101,13 +101,13 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_copy_ctor_sender") {
 
     std::atomic_int result{0};
 
-    auto check = _receive[0] | [&](int x) { result = x; };
+    auto check = _receive[0] | [&](int x) -> auto { result = x; };
     auto sut(_send[0]);
 
     _receive[0].set_ready();
     sut(42);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 
@@ -115,7 +115,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_copy_ctor_sender") {
 
     _send[0](4711);
 
-    wait_until_done([&] { return result == 4711; });
+    wait_until_done([&]() -> auto { return result == 4711; });
 
     REQUIRE(result == 4711);
 }
@@ -126,13 +126,13 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_copy_assignment_sende
     stlab::sender<int> sut;
     std::atomic_int result{0};
 
-    auto check = _receive[0] | [&](int x) { result = x; };
+    auto check = _receive[0] | [&](int x) -> auto { result = x; };
     sut = _send[0];
 
     _receive[0].set_ready();
     sut(42);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 
@@ -140,7 +140,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_copy_assignment_sende
 
     _send[0](4711);
 
-    wait_until_done([&] { return result == 4711; });
+    wait_until_done([&]() -> auto { return result == 4711; });
 
     REQUIRE(result == 4711);
 }
@@ -152,11 +152,11 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_move_ctor_receiver") 
 
     auto sut = std::move(_receive[0]);
 
-    auto check = sut | [&](int x) { result = x; };
+    auto check = sut | [&](int x) -> auto { result = x; };
     sut.set_ready();
     _send[0](42);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 }
@@ -168,12 +168,12 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_move_assignment_recei
     std::atomic_int result{0};
 
     sut = std::move(_receive[0]);
-    auto check = sut | [&](int x) { result = x; };
+    auto check = sut | [&](int x) -> auto { result = x; };
 
     sut.set_ready();
     _send[0](42);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 }
@@ -185,13 +185,13 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_copy_ctor_receiver") 
 
     auto sut(_receive[0]);
 
-    auto check = sut | [&](int x) { result = x; };
+    auto check = sut | [&](int x) -> auto { result = x; };
 
     _receive[0].set_ready();
     sut.set_ready();
     _send[0](42);
 
-    wait_until_done([&]() { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 }
@@ -204,14 +204,14 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_copy_assignment_recei
 
     sut = _receive[0];
 
-    auto check = sut | [&](int x) { result = x; };
+    auto check = sut | [&](int x) -> auto { result = x; };
 
     _receive[0].set_ready();
     sut.set_ready();
 
     _send[0](42);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 }
@@ -225,16 +225,16 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_concatenate_two_channels") {
     std::tie(A, B) = stlab::channel<int>(stlab::default_executor);
     std::tie(X, Y) = stlab::channel<int>(stlab::default_executor);
 
-    auto b = B | [](int x) { return x * 2; } | X;
+    auto b = B | [](int x) -> auto { return x * 2; } | X;
 
-    auto y = Y | [](int v) { return v + 2; } | [&](int v) { result = v; };
+    auto y = Y | [](int v) -> auto { return v + 2; } | [&](int v) -> auto { result = v; };
 
     B.set_ready();
     Y.set_ready();
 
     A(20);
 
-    wait_until_done([&] { return result == 42; });
+    wait_until_done([&]() -> auto { return result == 42; });
 
     REQUIRE(result == 42);
 }
@@ -243,15 +243,16 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_concatenate_channels_with_dif
     {
         std::atomic_int result{0};
 
-        auto done = _receive[0] |
-                    (stlab::executor{stlab::immediate_executor} & [](int x) { return x + 1; }) |
-                    [&result](int x) { result = x; };
+        auto done =
+            _receive[0] |
+            (stlab::executor{stlab::immediate_executor} & [](int x) -> auto { return x + 1; }) |
+            [&result](int x) -> auto { result = x; };
 
         _receive[0].set_ready();
 
         _send[0](42);
 
-        wait_until_done([&] { return result == 43; });
+        wait_until_done([&]() -> auto { return result == 43; });
 
         REQUIRE(result == 43);
     }
@@ -259,15 +260,16 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_concatenate_channels_with_dif
     {
         std::atomic_int result{0};
 
-        auto done = _receive[0] |
-                    ([](int x) { return x + 1; } & stlab::executor{stlab::immediate_executor}) |
-                    [&result](int x) { result = x; };
+        auto done =
+            _receive[0] |
+            ([](int x) -> auto { return x + 1; } & stlab::executor{stlab::immediate_executor}) |
+            [&result](int x) -> auto { result = x; };
 
         _receive[0].set_ready();
 
         _send[0](42);
 
-        wait_until_done([&] { return result == 43; });
+        wait_until_done([&]() -> auto { return result == 43; });
 
         REQUIRE(result == 43);
     }
@@ -280,7 +282,7 @@ class main_queue {
 
 public:
     auto executor() {
-        return [this](auto&& task) { _q.emplace_back(std::forward<decltype(task)>(task)); };
+        return [this](auto&& task) -> auto { _q.emplace_back(std::forward<decltype(task)>(task)); };
     }
 
     void run() {
@@ -358,11 +360,11 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_with_2_sized_buffer")
     echo myEcho;
 
     auto r2 = std::move(receive) | ref(myGenerator) | (stlab::buffer_size{2} & std::ref(myEcho)) |
-              [&valuesInFlight](auto x) {
-                  REQUIRE(valuesInFlight.front() == x);
-                  valuesInFlight.pop();
-                  std::cout << x << std::endl;
-              };
+              [&valuesInFlight](auto x) -> auto {
+        REQUIRE(valuesInFlight.front() == x);
+        valuesInFlight.pop();
+        std::cout << x << std::endl;
+    };
 
     r2.set_ready();
 
@@ -410,10 +412,10 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_with_3_sized_buffer")
     echo myEcho;
 
     auto r2 = std::move(receive) | std::ref(myGenerator) |
-              (stlab::buffer_size{3} & std::ref(myEcho)) | [&valuesInFlight](auto x) {
-                  REQUIRE(valuesInFlight.front() == x);
-                  valuesInFlight.pop();
-              };
+              (stlab::buffer_size{3} & std::ref(myEcho)) | [&valuesInFlight](auto x) -> auto {
+        REQUIRE(valuesInFlight.front() == x);
+        valuesInFlight.pop();
+    };
 
     r2.set_ready();
 
@@ -473,11 +475,12 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_with_split_different_
         auto g = std::move(receive) |
                  generator<std::queue<int>, std::queue<int>>(valuesInFlight1, valuesInFlight2);
 
-        auto r1 = g | (stlab::buffer_size{bs.first} & echo()) | [&valuesInFlight1](auto x) {
+        auto r1 = g | (stlab::buffer_size{bs.first} & echo()) | [&valuesInFlight1](auto x) -> auto {
             REQUIRE(valuesInFlight1.front() == x);
             valuesInFlight1.pop();
         };
-        auto r2 = g | (stlab::buffer_size{bs.second} & echo()) | [&valuesInFlight2](auto x) {
+        auto r2 =
+            g | (stlab::buffer_size{bs.second} & echo()) | [&valuesInFlight2](auto x) -> auto {
             REQUIRE(valuesInFlight2.front() == x);
             valuesInFlight2.pop();
         };
@@ -532,13 +535,14 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_one_value_different_b
         std::tie(send, receive) = stlab::channel<int>(stlab::default_executor);
         std::atomic_int result{0};
 
-        auto check = receive | (stlab::buffer_size{bs} & [&](int x) { result += x; });
+        auto check = receive | (stlab::buffer_size{bs} & [&](int x) -> auto { result += x; });
 
         receive.set_ready();
         send(1);
 
         while (result < 1) {
-            invoke_waiting([] { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
+            invoke_waiting(
+                []() -> auto { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
         }
 
         REQUIRE(result == 1);
@@ -554,14 +558,15 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_two_values_different_
         std::tie(send, receive) = stlab::channel<int>(stlab::default_executor);
         std::atomic_int result{0};
 
-        auto check = receive | (stlab::buffer_size{bs} & [&](int x) { result += x; });
+        auto check = receive | (stlab::buffer_size{bs} & [&](int x) -> auto { result += x; });
 
         receive.set_ready();
         send(1);
         send(1);
 
         while (result < 2) {
-            invoke_waiting([] { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
+            invoke_waiting(
+                []() -> auto { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
         }
 
         REQUIRE(result == 2);
@@ -578,7 +583,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_many_values_different
             std::tie(send, receive) = stlab::channel<int>(stlab::default_executor);
             std::atomic_int result{0};
 
-            auto check = receive | (stlab::buffer_size{bs} & [&](int x) { result += x; });
+            auto check = receive | (stlab::buffer_size{bs} & [&](int x) -> auto { result += x; });
 
             receive.set_ready();
             for (auto i = 0; i < 10; ++i) {
@@ -586,7 +591,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_many_values_different
             }
 
             while (result < 10) {
-                invoke_waiting([] { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
+                invoke_waiting(
+                    []() -> auto { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
             }
 
             REQUIRE(result == 10);
@@ -599,7 +605,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_many_values_different
             std::tie(send, receive) = stlab::channel<int>(stlab::default_executor);
             std::atomic_int result{0};
 
-            auto check = receive | ([&](int x) { result += x; } & stlab::buffer_size{bs});
+            auto check = receive | ([&](int x) -> auto { result += x; } & stlab::buffer_size{bs});
 
             receive.set_ready();
             for (auto i = 0; i < 10; ++i) {
@@ -607,7 +613,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_many_values_different
             }
 
             while (result < 10) {
-                invoke_waiting([] { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
+                invoke_waiting(
+                    []() -> auto { std::this_thread::sleep_for(std::chrono::microseconds(1)); });
             }
 
             REQUIRE(result == 10);
@@ -620,8 +627,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "report_channel_broken_when_no_pro
 
     stlab::receiver<int> receive;
 
-    REQUIRE_THROWS_AS((void)(receive | [](int) { return 1; }), stlab::channel_error);
-    REQUIRE_THROWS_AS((void)(receive | (stlab::buffer_size{2} & [](int) { return 1; })),
+    REQUIRE_THROWS_AS((void)(receive | [](int) -> auto { return 1; }), stlab::channel_error);
+    REQUIRE_THROWS_AS((void)(receive | (stlab::buffer_size{2} & [](int) -> auto { return 1; })),
                       stlab::channel_error);
 }
 
@@ -633,8 +640,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1,
 
     receive.set_ready();
 
-    REQUIRE_THROWS_AS((void)(receive | [](int) { return 1; }), stlab::channel_error);
-    REQUIRE_THROWS_AS((void)(receive | (stlab::buffer_size{2} & [](int) { return 1; })),
+    REQUIRE_THROWS_AS((void)(receive | [](int) -> auto { return 1; }), stlab::channel_error);
+    REQUIRE_THROWS_AS((void)(receive | (stlab::buffer_size{2} & [](int) -> auto { return 1; })),
                       stlab::channel_error);
 }
 
@@ -709,8 +716,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "sender_receiver_swap_tests") {
         int result1(0);
         int result2(0);
 
-        auto v = x | [&result1](int i) { result1 = i; };
-        auto w = y | [&result2](int i) { result2 = i; };
+        auto v = x | [&result1](int i) -> auto { result1 = i; };
+        auto w = y | [&result2](int i) -> auto { result2 = i; };
 
         x.set_ready();
         y.set_ready();
@@ -735,8 +742,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "sender_receiver_swap_tests") {
 
         swap(x, y);
 
-        auto v = x | [&result1](int i) { result1 = i; };
-        auto w = y | [&result2](int i) { result2 = i; };
+        auto v = x | [&result1](int i) -> auto { result1 = i; };
+        auto w = y | [&result2](int i) -> auto { result2 = i; };
 
         x.set_ready();
         y.set_ready();
@@ -757,8 +764,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "sender_receiver_swap_tests") {
         int result1(0);
         int result2(0);
 
-        auto v = x | [&result1](stlab::move_only i) { result1 = i.member(); };
-        auto w = y | [&result2](stlab::move_only i) { result2 = i.member(); };
+        auto v = x | [&result1](stlab::move_only i) -> auto { result1 = i.member(); };
+        auto w = y | [&result2](stlab::move_only i) -> auto { result2 = i.member(); };
 
         x.set_ready();
         y.set_ready();
@@ -783,8 +790,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "sender_receiver_swap_tests") {
 
         std::swap(x, y);
 
-        auto v = x | [&result1](stlab::move_only i) { result1 = i.member(); };
-        auto w = y | [&result2](stlab::move_only i) { result2 = i.member(); };
+        auto v = x | [&result1](stlab::move_only i) -> auto { result1 = i.member(); };
+        auto w = y | [&result2](stlab::move_only i) -> auto { result2 = i.member(); };
 
         x.set_ready();
         y.set_ready();

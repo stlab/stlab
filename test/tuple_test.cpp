@@ -29,7 +29,6 @@
 #include <stlab/concurrency/tuple_algorithm.hpp>
 #include <stlab/utility.hpp>
 
-
 // cxxabi.h (demangling) is only available with libstdc++ (e.g. Linux/macOS Clang), not on Windows.
 #if defined(__clang__) && defined(__GLIBCXX__)
 #include <cxxabi.h>
@@ -71,7 +70,10 @@ TEST_CASE("remove_placeholder_test") {
 
     apply_indexed<index_sequence_transform_t<make_index_sequence<tuple_size_v<decltype(x)>>,
                                              remove_placeholder<decltype(x)>::function>>(
-        [](auto... args) { for_each_argument([](auto x) { cout << x << endl; }, args...); }, x);
+        [](auto... args) -> auto {
+            for_each_argument([](auto x) -> auto { cout << x << endl; }, args...);
+        },
+        x);
 }
 
 /**************************************************************************************************/
@@ -83,7 +85,10 @@ TEST_CASE("add_placeholder_test") {
 
     apply_indexed<index_sequence_transform_t<make_index_sequence<tuple_size_v<decltype(x)>>,
                                              remove_placeholder<decltype(x)>::function>>(
-        [](auto... args) { for_each_argument([](auto x) { cout << x << endl; }, args...); }, x);
+        [](auto... args) -> auto {
+            for_each_argument([](auto x) -> auto { cout << x << endl; }, args...);
+        },
+        x);
 }
 
 /**************************************************************************************************/
@@ -107,29 +112,33 @@ void when_all_typecheck(
 /**************************************************************************************************/
 
 TEST_CASE("future_typecheck_test") {
-    auto fv = [] { return stlab::make_ready_future(stlab::default_executor); };
-    auto fi = [] {
+    auto fv = []() -> auto { return stlab::make_ready_future(stlab::default_executor); };
+    auto fi = []() -> auto {
         static int count_s{0};
         return stlab::make_ready_future<int>(count_s++, stlab::default_executor);
     };
 
     when_all_typecheck(
-        [](auto... args) { for_each_argument([](auto x) { cout << x << endl; }, args...); }, fv(),
-        fi(), fv(), fi());
+        [](auto... args) -> auto {
+            for_each_argument([](auto x) -> auto { cout << x << endl; }, args...);
+        },
+        fv(), fi(), fv(), fi());
 }
 
 /**************************************************************************************************/
 
 TEST_CASE("future_when_all_int_int") {
-    auto fi = [] {
+    auto fi = []() -> auto {
         static int count_s{0};
         return stlab::make_ready_future<int>(count_s++, stlab::default_executor);
     };
 
     auto f = when_all(
         stlab::default_executor,
-        [](auto... args) { for_each_argument([](auto x) { cout << x << "\n"; }, args...); }, fi(),
-        fi());
+        [](auto... args) -> auto {
+            for_each_argument([](auto x) -> auto { cout << x << "\n"; }, args...);
+        },
+        fi(), fi());
 
     await(std::move(f));
 }
@@ -137,9 +146,9 @@ TEST_CASE("future_when_all_int_int") {
 /**************************************************************************************************/
 
 TEST_CASE("future_when_all_void") {
-    auto fv = [] { return stlab::make_ready_future(stlab::default_executor); };
+    auto fv = []() -> auto { return stlab::make_ready_future(stlab::default_executor); };
 
-    auto f = when_all(stlab::default_executor, []() { cout << "done!\n"; }, fv());
+    auto f = when_all(stlab::default_executor, []() -> auto { cout << "done!\n"; }, fv());
 
     await(std::move(f));
 }
@@ -147,16 +156,18 @@ TEST_CASE("future_when_all_void") {
 /**************************************************************************************************/
 
 TEST_CASE("future_when_all_void_int") {
-    auto fv = [] { return stlab::make_ready_future(stlab::default_executor); };
-    auto fi = [] {
+    auto fv = []() -> auto { return stlab::make_ready_future(stlab::default_executor); };
+    auto fi = []() -> auto {
         static int count_s{0};
         return stlab::make_ready_future<int>(count_s++, stlab::default_executor);
     };
 
     auto f = when_all(
         stlab::default_executor,
-        [](auto... args) { for_each_argument([](auto x) { cout << x << "\n"; }, args...); }, fv(),
-        fi());
+        [](auto... args) -> auto {
+            for_each_argument([](auto x) -> auto { cout << x << "\n"; }, args...);
+        },
+        fv(), fi());
 
     await(std::move(f));
 }
@@ -164,16 +175,18 @@ TEST_CASE("future_when_all_void_int") {
 /**************************************************************************************************/
 
 TEST_CASE("future_when_all_int_void") {
-    auto fv = [] { return stlab::make_ready_future(stlab::default_executor); };
-    auto fi = [] {
+    auto fv = []() -> auto { return stlab::make_ready_future(stlab::default_executor); };
+    auto fi = []() -> auto {
         static int count_s{0};
         return stlab::make_ready_future<int>(count_s++, stlab::default_executor);
     };
 
     auto f = when_all(
         stlab::default_executor,
-        [](auto... args) { for_each_argument([](auto x) { cout << x << "\n"; }, args...); }, fi(),
-        fv());
+        [](auto... args) -> auto {
+            for_each_argument([](auto x) -> auto { cout << x << "\n"; }, args...);
+        },
+        fi(), fv());
 
     await(std::move(f));
 }
@@ -181,17 +194,19 @@ TEST_CASE("future_when_all_int_void") {
 /**************************************************************************************************/
 
 TEST_CASE("future_when_all_int_void_string_void_bool_void") {
-    auto fv = [] { return stlab::make_ready_future(stlab::default_executor); };
-    auto fi = [] { return stlab::make_ready_future<int>(42, stlab::default_executor); };
-    auto fs = [] {
+    auto fv = []() -> auto { return stlab::make_ready_future(stlab::default_executor); };
+    auto fi = []() -> auto { return stlab::make_ready_future<int>(42, stlab::default_executor); };
+    auto fs = []() -> auto {
         return stlab::make_ready_future<std::string>("Hello, world!", stlab::default_executor);
     };
-    auto fb = [] { return stlab::make_ready_future<bool>(true, stlab::default_executor); };
+    auto fb = []() -> auto {
+        return stlab::make_ready_future<bool>(true, stlab::default_executor);
+    };
 
     auto f = when_all(
         stlab::default_executor,
-        [](const auto&... args) {
-            for_each_argument([](const auto& x) { cout << x << "\n"; }, args...);
+        [](const auto&... args) -> auto {
+            for_each_argument([](const auto& x) -> auto { cout << x << "\n"; }, args...);
         },
         fi(), fv(), fs(), fv(), fb(), fv());
 
@@ -201,11 +216,11 @@ TEST_CASE("future_when_all_int_void_string_void_bool_void") {
 /**************************************************************************************************/
 
 TEST_CASE("future_when_any_void") {
-    auto fv = [] { return stlab::make_ready_future(stlab::default_executor); };
+    auto fv = []() -> auto { return stlab::make_ready_future(stlab::default_executor); };
 
     auto f = when_any(
-        stlab::default_executor, [](size_t index) { std::cout << "f: " << index << '\n'; }, fv(),
-        fv(), fv(), fv(), fv(), fv());
+        stlab::default_executor, [](size_t index) -> auto { std::cout << "f: " << index << '\n'; },
+        fv(), fv(), fv(), fv(), fv(), fv());
 
     await(std::move(f));
 }

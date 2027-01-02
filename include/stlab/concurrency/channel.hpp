@@ -59,6 +59,9 @@
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -245,16 +248,18 @@ auto invoke_(F&& f,
 
 template <typename F, typename... Args>
 auto avoid_invoke(F&& f, std::tuple<std::variant<Args, std::exception_ptr>...>& t)
-    -> std::enable_if_t<!std::is_same_v<void, yield_type<unwrap_reference_t<F>, Args...>>,
-                        yield_type<unwrap_reference_t<F>, Args...>> {
+    -> yield_type<unwrap_reference_t<F>, Args...>
+    requires(!std::is_same_v<void, yield_type<unwrap_reference_t<F>, Args...>>)
+{
     return invoke_(std::forward<F>(f), t, std::make_index_sequence<sizeof...(Args)>());
 }
 
 template <typename F, typename... Args>
-auto avoid_invoke(F&& f, std::tuple<std::variant<Args, std::exception_ptr>...>& t)
-    -> std::enable_if_t<std::is_same_v<void, yield_type<unwrap_reference_t<F>, Args...>>, avoid_> {
+auto avoid_invoke(F&& f, std::tuple<std::variant<Args, std::exception_ptr>...>& t) -> avoid_
+    requires(std::is_same_v<void, yield_type<unwrap_reference_t<F>, Args...>>)
+{
     invoke_(std::forward<F>(f), t, std::make_index_sequence<sizeof...(Args)>());
-    return avoid_();
+    return {};
 }
 
 /**************************************************************************************************/
@@ -289,14 +294,18 @@ struct invoke_variant_dispatcher<1> {
 };
 
 template <typename F, typename T, typename R, std::size_t S, typename... Args>
-auto avoid_invoke_variant(F&& f, T& t) -> std::enable_if_t<!std::is_same_v<void, R>, R> {
+auto avoid_invoke_variant(F&& f, T& t) -> R
+    requires(!std::is_same_v<void, R>)
+{
     return invoke_variant_dispatcher<S>::template invoke<F, T, Args...>(std::forward<F>(f), t);
 }
 
 template <typename F, typename T, typename R, std::size_t S, typename... Args>
-auto avoid_invoke_variant(F&& f, T& t) -> std::enable_if_t<std::is_same_v<void, R>, avoid_> {
+auto avoid_invoke_variant(F&& f, T& t) -> avoid_
+    requires(std::is_same_v<void, R>)
+{
     invoke_variant_dispatcher<S>::template invoke<F, T, Args...>(std::forward<F>(f), t);
-    return avoid_();
+    return {};
 }
 
 /**************************************************************************************************/
@@ -341,14 +350,16 @@ template <typename T>
 constexpr bool has_process_close_v = is_detected_v<process_close_t, T>;
 
 template <typename T>
-auto process_close(std::optional<T>& x)
-    -> std::enable_if_t<has_process_close_v<unwrap_reference_t<T>>> {
+auto process_close(std::optional<T>& x) -> void
+    requires(has_process_close_v<unwrap_reference_t<T>>)
+{
     if (x) unwrap(*x).close();
 }
 
 template <typename T>
-auto process_close(std::optional<T>&)
-    -> std::enable_if_t<!has_process_close_v<unwrap_reference_t<T>>> {}
+auto process_close(std::optional<T>&) -> void
+    requires(!has_process_close_v<unwrap_reference_t<T>>)
+{}
 
 /**************************************************************************************************/
 
@@ -359,14 +370,16 @@ template <typename T>
 constexpr bool has_process_state_v = is_detected_v<process_state_t, T>;
 
 template <typename T>
-auto get_process_state(const std::optional<T>& x)
-    -> std::enable_if_t<has_process_state_v<unwrap_reference_t<T>>, process_state_scheduled> {
+auto get_process_state(const std::optional<T>& x) -> process_state_scheduled
+    requires(has_process_state_v<unwrap_reference_t<T>>)
+{
     return unwrap(*x).state();
 }
 
 template <typename T>
-auto get_process_state(const std::optional<T>&)
-    -> std::enable_if_t<!has_process_state_v<unwrap_reference_t<T>>, process_state_scheduled> {
+auto get_process_state(const std::optional<T>&) -> process_state_scheduled
+    requires(!has_process_state_v<unwrap_reference_t<T>>)
+{
     return await_forever;
 }
 
@@ -380,14 +393,16 @@ template <typename P>
 constexpr bool has_set_process_error_v = is_detected_v<process_set_error_t, P>;
 
 template <typename P>
-auto set_process_error(P& process, std::exception_ptr&& error)
-    -> std::enable_if_t<has_set_process_error_v<unwrap_reference_t<P>>, void> {
+auto set_process_error(P& process, std::exception_ptr&& error) -> void
+    requires(has_set_process_error_v<unwrap_reference_t<P>>)
+{
     unwrap(process).set_error(std::move(error));
 }
 
 template <typename P>
-auto set_process_error(P&, std::exception_ptr&&)
-    -> std::enable_if_t<!has_set_process_error_v<unwrap_reference_t<P>>, void> {}
+auto set_process_error(P&, std::exception_ptr&&) -> void
+    requires(!has_set_process_error_v<unwrap_reference_t<P>>)
+{}
 
 /**************************************************************************************************/
 
@@ -426,13 +441,14 @@ template <typename T>
 auto find_argument_error(T& argument) -> std::optional<std::exception_ptr> {
     std::optional<std::exception_ptr> result;
 
-    auto error_index = stlab::tuple_find_if(argument, [](const auto& c) {
+    auto error_index = stlab::tuple_find_if(argument, [](const auto& c) -> auto {
         return static_cast<message_t>(c.index()) == message_t::error;
     });
 
     if (error_index != std::tuple_size_v<T>) {
         result = stlab::tuple_get(
-            argument, error_index, [](auto& elem) { return std::get<std::exception_ptr>(elem); },
+            argument, error_index,
+            [](auto& elem) -> auto { return std::get<std::exception_ptr>(elem); },
             std::exception_ptr{});
     }
 
@@ -480,7 +496,8 @@ struct zip_with_queue_strategy {
     queue_t _queue;
 
     [[nodiscard]] auto empty() const -> bool {
-        return stlab::tuple_find_if(_queue, [](const auto& c) { return c.empty(); }) != Size;
+        return stlab::tuple_find_if(_queue, [](const auto& c) -> auto { return c.empty(); }) !=
+               Size;
     }
 
     template <std::size_t... I, typename U>
@@ -494,13 +511,13 @@ struct zip_with_queue_strategy {
     }
 
     void pop_front() {
-        tuple_for_each(_queue, [](auto& c) { c.pop_front(); });
+        tuple_for_each(_queue, [](auto& c) -> auto { c.pop_front(); });
     }
 
     [[nodiscard]] auto size() const {
         queue_size_t result;
         std::size_t i = 0;
-        tuple_for_each(_queue, [&i, &result](const auto& c) { result[i++] = c.size(); });
+        tuple_for_each(_queue, [&i, &result](const auto& c) -> auto { result[i++] = c.size(); });
         return result;
     }
 
@@ -530,17 +547,18 @@ struct round_robin_queue_strategy {
     queue_t _queue;
 
     [[nodiscard]] auto empty() const -> bool {
-        return stlab::tuple_get(_queue, _index, [](const auto& c) { return c.empty(); }, true);
+        return stlab::tuple_get(
+            _queue, _index, [](const auto& c) -> auto { return c.empty(); }, true);
     }
 
     auto front() {
         assert(!empty() && "front on an empty container is a very bad idea!");
         return std::make_tuple(
-            stlab::tuple_get(_queue, _index, [](auto& c) { return c.front(); }, item_t{}));
+            stlab::tuple_get(_queue, _index, [](auto& c) -> auto { return c.front(); }, item_t{}));
     }
 
     void pop_front() {
-        stlab::tuple_invoke(_queue, _index, [](auto& c) { c.pop_front(); });
+        stlab::tuple_invoke(_queue, _index, [](auto& c) -> auto { c.pop_front(); });
         _popped_index = _index;
         ++_index;
         if (_index == Size) _index = 0; // restart from the first sender
@@ -549,7 +567,7 @@ struct round_robin_queue_strategy {
     [[nodiscard]] auto size() const {
         queue_size_t result;
         std::size_t i = 0;
-        tuple_for_each(_queue, [&i, &result, this](const auto& c) {
+        tuple_for_each(_queue, [&i, &result, this](const auto& c) -> auto {
             if (i == _popped_index)
                 result[i] = c.size();
             else
@@ -585,25 +603,26 @@ struct unordered_queue_strategy {
     queue_t _queue;
 
     [[nodiscard]] auto empty() const -> bool {
-        return stlab::tuple_find_if(_queue, [](const auto& c) { return !c.empty(); }) == Size;
+        return stlab::tuple_find_if(_queue, [](const auto& c) -> auto { return !c.empty(); }) ==
+               Size;
     }
 
     auto front() {
         assert(!empty() && "front on an empty container is a very bad idea!");
-        _index = stlab::tuple_find_if(_queue, [](const auto& c) { return !c.empty(); });
+        _index = stlab::tuple_find_if(_queue, [](const auto& c) -> auto { return !c.empty(); });
         return std::make_tuple(stlab::tuple_get(
-            _queue, _index, [](auto& c) { return std::move(c.front()); }, item_t{}));
+            _queue, _index, [](auto& c) -> auto { return std::move(c.front()); }, item_t{}));
     }
 
     void pop_front() {
-        stlab::tuple_invoke(_queue, _index, [](auto& c) { c.pop_front(); });
+        stlab::tuple_invoke(_queue, _index, [](auto& c) -> auto { c.pop_front(); });
         _popped_index = _index;
     }
 
     [[nodiscard]] auto size() const {
         queue_size_t result;
         std::size_t i = 0;
-        tuple_for_each(_queue, [&i, &result, this](const auto& c) {
+        tuple_for_each(_queue, [&i, &result, this](const auto& c) -> auto {
             if (i == _popped_index)
                 result[i] = c.size();
             else
@@ -713,7 +732,7 @@ struct downstream<R, std::enable_if_t<std::is_copy_constructible_v<R> || std::is
 
     template <typename... Args>
     void send(std::size_t n, Args... args) {
-        stlab::for_each_n(begin(_data), n, [&](const auto& e) { e(args...); });
+        stlab::for_each_n(begin(_data), n, [&](const auto& e) -> auto { e(args...); });
     }
 
     [[nodiscard]] auto minimum_free_buffer() const -> std::size_t {
@@ -721,7 +740,7 @@ struct downstream<R, std::enable_if_t<std::is_copy_constructible_v<R> || std::is
         // std::reduce with C++17
         return std::accumulate(_data.cbegin(), _data.cend(),
                                std::numeric_limits<std::size_t>::max(),
-                               [](auto val, const auto& e) {
+                               [](auto val, const auto& e) -> auto {
                                    return std::min(val, e.free_buffer() ? *e.free_buffer() : val);
                                });
     }
@@ -845,6 +864,10 @@ struct shared_process
         }
     }
 
+    // The merge process remains strongly owned while temporary senders release weak pointers.
+    // https://github.com/llvm/llvm-project/issues/258199. Remove when channel merge analysis
+    // preserves that owner without this annotation.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete)
     auto executor() const -> executor_t override { return _executor; }
 
     void task_done() {
@@ -923,7 +946,7 @@ struct shared_process
         std::tie(message, do_cts, do_close) = pop_from_queue();
 
         std::size_t i = 0;
-        tuple_for_each(_upstream, [do_cts, &i](auto& u) {
+        tuple_for_each(_upstream, [do_cts, &i](auto& u) -> auto {
             if (do_cts[i] && u) u->clear_to_send();
             ++i;
         });
@@ -952,8 +975,10 @@ struct shared_process
     */
 
     template <typename U>
-    auto step() -> std::enable_if_t<has_process_yield_v<unwrap_reference_t<U>> &&
-                                    !has_process_await_v<unwrap_reference_t<T>, Args...>> {
+    auto step() -> void
+        requires(has_process_yield_v<unwrap_reference_t<U>> &&
+                 !has_process_await_v<unwrap_reference_t<T>, Args...>)
+    {
         // in case that the timeout function is just been executed then we have to re-schedule
         // the current run
         lock_t lock(_timeout_function_control, std::try_to_lock);
@@ -985,7 +1010,9 @@ struct shared_process
                     broadcast(unwrap(*_process).yield());
                 else
                     execute_at(duration, _executor)(
-                        [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept {
+                        // Executor callbacks cannot propagate infrastructure failures.
+                        // NOLINTNEXTLINE(bugprone-exception-escape)
+                        [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept -> auto {
                             auto _this = _weak_this.lock();
                             if (!_this) return;
                             _this->try_broadcast();
@@ -1009,7 +1036,9 @@ struct shared_process
                 /* Schedule a timeout. */
                 _timeout_function_active = true;
                 execute_at(duration, _executor)(
-                    [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept {
+                    // Executor callbacks cannot propagate infrastructure failures.
+                    // NOLINTNEXTLINE(bugprone-exception-escape)
+                    [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept -> auto {
                         auto _this = _weak_this.lock();
                         // It may be that the complete channel is gone in the meanwhile
                         if (!_this) return;
@@ -1034,8 +1063,10 @@ struct shared_process
     }
 
     template <typename U>
-    auto step() -> std::enable_if_t<has_process_yield_v<unwrap_reference_t<U>> &&
-                                    has_process_await_v<unwrap_reference_t<T>, Args...>> {
+    auto step() -> void
+        requires(has_process_yield_v<unwrap_reference_t<U>> &&
+                 has_process_await_v<unwrap_reference_t<T>, Args...>)
+    {
         // in case that the timeout function is just been executed then we have to re-schedule
         // the current run
         lock_t lock(_timeout_function_control, std::try_to_lock);
@@ -1069,7 +1100,9 @@ struct shared_process
                     broadcast(unwrap(*_process).yield());
                 else
                     execute_at(duration, _executor)(
-                        [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept {
+                        // Executor callbacks cannot propagate infrastructure failures.
+                        // NOLINTNEXTLINE(bugprone-exception-escape)
+                        [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept -> auto {
                             auto _this = _weak_this.lock();
                             if (!_this) return;
                             _this->try_broadcast();
@@ -1093,7 +1126,9 @@ struct shared_process
                 /* Schedule a timeout. */
                 _timeout_function_active = true;
                 execute_at(duration, _executor)(
-                    [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept {
+                    // Executor callbacks cannot propagate infrastructure failures.
+                    // NOLINTNEXTLINE(bugprone-exception-escape)
+                    [_weak_this = make_weak_ptr(this->shared_from_this())]() noexcept -> auto {
                         auto _this = _weak_this.lock();
                         // It may be that the complete channel is gone in the meanwhile
                         if (!_this) return;
@@ -1133,7 +1168,11 @@ struct shared_process
     */
 
     template <typename U>
-    auto step() noexcept -> std::enable_if_t<!has_process_yield_v<unwrap_reference_t<U>>> {
+    // Process errors are broadcast; queue and scheduling failures remain terminal.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    auto step() noexcept -> void
+        requires(!has_process_yield_v<unwrap_reference_t<U>>)
+    {
         using queue_t = typename Q::value_type;
         std::optional<queue_t> message;
         std::array<bool, sizeof...(Args)> do_cts;
@@ -1142,7 +1181,7 @@ struct shared_process
         std::tie(message, do_cts, do_close) = pop_from_queue();
 
         std::size_t i = 0;
-        tuple_for_each(_upstream, [do_cts, &i](auto& u) {
+        tuple_for_each(_upstream, [do_cts, &i](auto& u) -> auto {
             if (do_cts[i] && u) u->clear_to_send();
             ++i;
         });
@@ -1165,7 +1204,9 @@ struct shared_process
     }
 
     void run() {
-        _executor([_p = make_weak_ptr(this->shared_from_this())]() noexcept {
+        // Executor callbacks cannot propagate infrastructure failures.
+        // NOLINTNEXTLINE(bugprone-exception-escape)
+        _executor([_p = make_weak_ptr(this->shared_from_this())]() noexcept -> auto {
             auto p = _p.lock();
             if (p) p->template step<T>();
         });
@@ -1488,13 +1529,17 @@ inline auto operator&(executor&& e, buffer_size bs) -> detail::annotations {
     return detail::combine_bs_executor(bs, std::move(e));
 }
 
-template <typename F, std::enable_if_t<!std::is_enum_v<std::remove_reference_t<F>>, int> = 0>
-auto operator&(buffer_size bs, F&& f) -> detail::annotated_process<F> {
+template <typename F>
+auto operator&(buffer_size bs, F&& f) -> detail::annotated_process<F>
+    requires(!std::is_enum_v<std::remove_reference_t<F>>)
+{
     return detail::annotated_process<F>(std::forward<F>(f), bs);
 }
 
-template <typename F, std::enable_if_t<!std::is_enum_v<std::remove_reference_t<F>>, int> = 0>
-auto operator&(F&& f, buffer_size bs) -> detail::annotated_process<F> {
+template <typename F>
+auto operator&(F&& f, buffer_size bs) -> detail::annotated_process<F>
+    requires(!std::is_enum_v<std::remove_reference_t<F>>)
+{
     return detail::annotated_process<F>(std::forward<F>(f), bs);
 }
 
@@ -1508,13 +1553,17 @@ auto operator&(buffer_size bs, executor_task_pair<F>&& etp) -> detail::annotated
     return detail::annotated_process<F>{std::move(etp), bs};
 }
 
-template <typename F, std::enable_if_t<!std::is_enum_v<std::remove_reference_t<F>>, int> = 0>
-auto operator&(detail::annotations&& a, F&& f) -> detail::annotated_process<F> {
+template <typename F>
+auto operator&(detail::annotations&& a, F&& f) -> detail::annotated_process<F>
+    requires(!std::is_enum_v<std::remove_reference_t<F>>)
+{
     return detail::annotated_process<F>{std::forward<F>(f), std::move(a)};
 }
 
-template <typename F, std::enable_if_t<!std::is_enum_v<std::remove_reference_t<F>>, int> = 0>
-auto operator&(F&& f, detail::annotations&& a) -> detail::annotated_process<F> {
+template <typename F>
+auto operator&(F&& f, detail::annotations&& a) -> detail::annotated_process<F>
+    requires(!std::is_enum_v<std::remove_reference_t<F>>)
+{
     return detail::annotated_process<F>{std::forward<F>(f), std::move(a)};
 }
 
@@ -1660,7 +1709,7 @@ public:
     /// Forwards values into downstream `send`.
     auto operator|(sender<T> send) {
         return operator|(
-            [_send = std::move(send)](auto&& x) { _send(std::forward<decltype(x)>(x)); });
+            [_send = std::move(send)](auto&& x) -> auto { _send(std::forward<decltype(x)>(x)); });
     }
 };
 
@@ -1814,7 +1863,9 @@ struct function_process<R(Args...)> {
 
     using signature = R(Args...);
 
+    /// Stores the callable for invocation by `yield`.
     template <typename F>
+        requires(std::is_constructible_v<std::function<R(Args...)>, F &&>)
     function_process(F&& f) : _f(std::forward<F>(f)) {}
 
     /// Stores arguments until `yield` runs the bound call.

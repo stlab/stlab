@@ -34,12 +34,14 @@ TEST_CASE("all_low_prio_tasks_are_executed") {
     atomic_bool done{false};
 
     for (auto i = 0; i < 10; ++i) {
-        queue.executor()([_i = i, &m, &results]() noexcept {
+        // Locking or recording failures terminate this required noexcept test task.
+        // NOLINTNEXTLINE(bugprone-exception-escape)
+        queue.executor()([_i = i, &m, &results]() noexcept -> auto {
             unique_lock<mutex> block{m};
             results.push_back(_i);
         });
     }
-    queue.executor()([&done]() noexcept { done = true; });
+    queue.executor()([&done]() noexcept -> auto { done = true; });
 
     while (!done) {
         rest();
@@ -57,12 +59,14 @@ TEST_CASE("all_default_prio_tasks_get_executed") {
     atomic_bool done{false};
 
     for (auto i = 0; i < 10; ++i) {
-        queue.executor()([_i = i, &m, &results]() noexcept {
+        // Locking or recording failures terminate this required noexcept test task.
+        // NOLINTNEXTLINE(bugprone-exception-escape)
+        queue.executor()([_i = i, &m, &results]() noexcept -> auto {
             unique_lock<mutex> block{m};
             results.push_back(_i);
         });
     }
-    queue.executor()([&done]() noexcept { done = true; });
+    queue.executor()([&done]() noexcept -> auto { done = true; });
 
     while (!done) {
         rest();
@@ -80,12 +84,14 @@ TEST_CASE("all_high_prio_tasks_get_executed") {
     atomic_bool done{false};
 
     for (auto i = 0; i < 10; ++i) {
-        queue.executor()([_i = i, &m, &results]() noexcept {
+        // Locking or recording failures terminate this required noexcept test task.
+        // NOLINTNEXTLINE(bugprone-exception-escape)
+        queue.executor()([_i = i, &m, &results]() noexcept -> auto {
             unique_lock<mutex> block{m};
             results.push_back(_i);
         });
     }
-    queue.executor()([&done]() noexcept { done = true; });
+    queue.executor()([&done]() noexcept -> auto { done = true; });
 
     while (!done) {
         rest();
@@ -101,7 +107,7 @@ TEST_CASE("task_system_restarts_after_it_went_pending") {
     mutex m;
     condition_variable cv;
 
-    default_executor([&]() noexcept {
+    default_executor([&]() noexcept -> auto {
         rest();
         {
             unique_lock<mutex> block{m};
@@ -112,10 +118,10 @@ TEST_CASE("task_system_restarts_after_it_went_pending") {
 
     {
         unique_lock<mutex> block{m};
-        invoke_waiting([&] { cv.wait(block, [&] { return done; }); });
+        invoke_waiting([&]() -> auto { cv.wait(block, [&]() -> auto { return done; }); });
     }
 
-    default_executor([&]() noexcept {
+    default_executor([&]() noexcept -> auto {
         rest();
         {
             unique_lock<mutex> block{m};
@@ -126,7 +132,7 @@ TEST_CASE("task_system_restarts_after_it_went_pending") {
 
     {
         unique_lock<mutex> block{m};
-        invoke_waiting([&] { cv.wait(block, [&] { return !done; }); });
+        invoke_waiting([&]() -> auto { cv.wait(block, [&]() -> auto { return !done; }); });
     }
 
     REQUIRE(!done);

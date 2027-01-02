@@ -27,7 +27,7 @@ using namespace future_test_helper;
 using lock_t = std::unique_lock<std::mutex>;
 
 TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_with_one_argument") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
     auto result = when_any(immediate_executor, when_any_result, std::move(f0));
 
     REQUIRE(!result.is_ready());
@@ -36,10 +36,10 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_with_one_argument") {
 }
 
 TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_multiple_arguments_first_succeeds") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 1; });
-    auto [p2, f2] = package<int()>(immediate_executor, [] { return 2; });
-    auto [p3, f3] = package<int()>(immediate_executor, [] { return 3; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 1; });
+    auto [p2, f2] = package<int()>(immediate_executor, []() -> auto { return 2; });
+    auto [p3, f3] = package<int()>(immediate_executor, []() -> auto { return 3; });
 
     auto result = when_any(immediate_executor, when_any_result, std::move(f0), std::move(f1),
                            std::move(f2), std::move(f3));
@@ -50,10 +50,10 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_multiple_arguments_first_
 }
 
 TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_multiple_arguments_third_succeeds") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 1; });
-    auto [p2, f2] = package<int()>(immediate_executor, [] { return 2; });
-    auto [p3, f3] = package<int()>(immediate_executor, [] { return 3; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 1; });
+    auto [p2, f2] = package<int()>(immediate_executor, []() -> auto { return 2; });
+    auto [p3, f3] = package<int()>(immediate_executor, []() -> auto { return 3; });
 
     auto result = when_any(immediate_executor, when_any_result, std::move(f0), std::move(f1),
                            std::move(f2), std::move(f3));
@@ -64,10 +64,10 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_multiple_arguments_third_
 }
 
 TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_one_succeeds_all_others_fail") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 1; });
-    auto [p2, f2] = package<int()>(immediate_executor, [] { return 2; });
-    auto [p3, f3] = package<int()>(immediate_executor, [] { return 3; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 1; });
+    auto [p2, f2] = package<int()>(immediate_executor, []() -> auto { return 2; });
+    auto [p3, f3] = package<int()>(immediate_executor, []() -> auto { return 3; });
 
     auto result = when_any(immediate_executor, when_any_result, std::move(f0), std::move(f1),
                            std::move(f2), std::move(f3));
@@ -81,10 +81,10 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_one_succeeds_all_others_f
 }
 
 TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_all_fail") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 1; });
-    auto [p2, f2] = package<int()>(immediate_executor, [] { return 2; });
-    auto [p3, f3] = package<int()>(immediate_executor, [] { return 3; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 1; });
+    auto [p2, f2] = package<int()>(immediate_executor, []() -> auto { return 2; });
+    auto [p3, f3] = package<int()>(immediate_executor, []() -> auto { return 3; });
 
     auto result = when_any(immediate_executor, when_any_result, std::move(f0), std::move(f1),
                            std::move(f2), std::move(f3));
@@ -107,11 +107,11 @@ start           sut
 */
 TEST_CASE_FIXTURE(test_fixture<void>,
                   "future_when_any_int_arguments_with_diamond_formation_arguments") {
-    auto [initial_promise, start] = package<int()>(immediate_executor, [] { return 42; });
-    auto f1 = start | [](int x) { return x + 1; };
-    auto f2 = start | [](int x) { return x + 2; };
-    auto f3 = start | [](int x) { return x + 3; };
-    auto f4 = start | [](int x) { return x + 4; };
+    auto [initial_promise, start] = package<int()>(immediate_executor, []() -> auto { return 42; });
+    auto f1 = start | [](int x) -> auto { return x + 1; };
+    auto f2 = start | [](int x) -> auto { return x + 2; };
+    auto f3 = start | [](int x) -> auto { return x + 3; };
+    auto f4 = start | [](int x) -> auto { return x + 4; };
 
     auto result = when_any(immediate_executor, when_any_result, std::move(f1), std::move(f2),
                            std::move(f3), std::move(f4));
@@ -122,8 +122,8 @@ TEST_CASE_FIXTURE(test_fixture<void>,
 }
 
 TEST_CASE_FIXTURE(test_fixture<void>, "future_when_any_move_only_arguments") {
-    auto [p0, f0] = package<move_only()>(immediate_executor, [] { return move_only(0); });
-    auto [p1, f1] = package<move_only()>(immediate_executor, [] { return move_only(1); });
+    auto [p0, f0] = package<move_only()>(immediate_executor, []() -> auto { return move_only(0); });
+    auto [p1, f1] = package<move_only()>(immediate_executor, []() -> auto { return move_only(1); });
 
     auto result = when_any(immediate_executor, when_any_result, std::move(f0), std::move(f1));
 

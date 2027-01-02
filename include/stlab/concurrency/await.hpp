@@ -38,6 +38,9 @@
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -76,7 +79,7 @@ auto await(future<T>&& x) -> T {
     std::condition_variable condition;
     future<T> result;
 
-    auto hold = std::move(x).recover(immediate_executor, [&](future<T>&& r) {
+    auto hold = std::move(x).recover(immediate_executor, [&](future<T>&& r) -> auto {
         {
             std::unique_lock<std::mutex> lock{m};
             result = std::move(r);
@@ -84,7 +87,8 @@ auto await(future<T>&& x) -> T {
         }
     });
     std::unique_lock<std::mutex> lock{m};
-    invoke_waiting([&] { condition.wait(lock, [&] { return result.is_ready(); }); });
+    invoke_waiting(
+        [&]() -> auto { condition.wait(lock, [&]() -> auto { return result.is_ready(); }); });
     return std::move(result).get_ready();
 }
 
@@ -125,8 +129,9 @@ struct blocking_get_guarded {
 
     auto wait_for(const std::chrono::nanoseconds& timeout) -> future<T> {
         std::unique_lock<std::mutex> lock{_mutex};
-        _timed_out = !invoke_waiting(
-            [&] { return _condition.wait_for(lock, timeout, [&] { return _result.valid(); }); });
+        _timed_out = !invoke_waiting([&]() -> auto {
+            return _condition.wait_for(lock, timeout, [&]() -> auto { return _result.valid(); });
+        });
         return _timed_out ? future<T>{} : std::move(_result);
     }
 };
@@ -142,10 +147,11 @@ auto await_for(future<T>&& x, const std::chrono::nanoseconds& timeout) -> future
 
     auto p = std::make_shared<detail::blocking_get_guarded<T>>();
 
-    auto hold = std::move(x).recover(immediate_executor, [_p = stlab::make_weak_ptr(p)](auto&& r) {
-        if (auto p = _p.lock()) return p->set(std::forward<decltype(r)>(r));
-        return std::forward<decltype(r)>(r);
-    });
+    auto hold =
+        std::move(x).recover(immediate_executor, [_p = stlab::make_weak_ptr(p)](auto&& r) -> auto {
+            if (auto p = _p.lock()) return p->set(std::forward<decltype(r)>(r));
+            return std::forward<decltype(r)>(r);
+        });
 
     auto result = p->wait_for(timeout);
     return result.valid() ? std::move(result) : std::move(hold);

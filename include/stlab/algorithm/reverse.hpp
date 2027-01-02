@@ -12,10 +12,13 @@
 /// for node algorithms, and use C++20 ranges for value reversal.
 
 #include <algorithm>
-#include <stlab/algorithm/node_reverse.hpp>
-#include <stlab/algorithm/reverse_until.hpp>
+#include <stlab/algorithm/node_reverse.hpp>  // IWYU pragma: export
+#include <stlab/algorithm/reverse_until.hpp> // IWYU pragma: export
 #include <stlab/config.hpp>
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 

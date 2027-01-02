@@ -22,7 +22,8 @@
 #include <memory>
 
 namespace stlab {
-namespace detail {
+// Keep helpers separate from the versioned stlab::detail namespace.
+namespace progress_detail {
 
 /** @defgroup stlab_concurrency_progress progress
  *  @ingroup stlab_concurrency
@@ -50,9 +51,9 @@ public:
 
     void add_task() { ++_task_number; }
 
-    size_t steps() const { return _task_number.load(); }
+    auto steps() const -> size_t { return _task_number.load(); }
 
-    size_t completed() const { return _done_tasks.load(); }
+    auto completed() const -> size_t { return _done_tasks.load(); }
 };
 
 template <typename F>
@@ -66,7 +67,9 @@ struct tracker_client {
         if (p) p->add_task();
     }
 
-    tracker_client& operator=(const tracker_client& x) {
+    /// Copies another tracked callable; self-assignment preserves registration.
+    auto operator=(const tracker_client& x) -> tracker_client& {
+        if (this == &x) return *this;
         _f = x._f;
         _p = x._p;
         auto p = _p.lock();
@@ -75,7 +78,7 @@ struct tracker_client {
     }
 
     tracker_client(tracker_client&&) = default;
-    tracker_client& operator=(tracker_client&&) = default;
+    auto operator=(tracker_client&&) -> tracker_client& = default;
 
     tracker_client(std::shared_ptr<tracker_server>& p, F&& f) : _f(std::move(f)), _p(p) {
         p->add_task();
@@ -97,7 +100,7 @@ struct tracker_client {
 
 /** @} */
 
-} // namespace detail
+} // namespace progress_detail
 
 /** @addtogroup stlab_concurrency_progress
  *  @{
@@ -105,30 +108,30 @@ struct tracker_client {
 
 /// Tracks how many wrapped tasks are in flight and how many have completed.
 class progress_tracker {
-    std::shared_ptr<detail::tracker_server> _tracker;
+    std::shared_ptr<progress_detail::tracker_server> _tracker;
 
 public:
-    progress_tracker() : _tracker(std::make_shared<detail::tracker_server>()) {}
+    progress_tracker() : _tracker(std::make_shared<progress_detail::tracker_server>()) {}
 
     /// Constructs a tracker that invokes `f(steps(), completed())` when a wrapped task completes.
     progress_tracker(std::function<void(size_t, size_t)> f) :
-        _tracker(std::make_shared<detail::tracker_server>(std::move(f))) {}
+        _tracker(std::make_shared<progress_detail::tracker_server>(std::move(f))) {}
     progress_tracker(const progress_tracker&) = default;
-    progress_tracker& operator=(const progress_tracker&) = default;
+    auto operator=(const progress_tracker&) -> progress_tracker& = default;
     progress_tracker(progress_tracker&&) = default;
-    progress_tracker& operator=(progress_tracker&&) = default;
+    auto operator=(progress_tracker&&) -> progress_tracker& = default;
 
     /// Returns a wrapper that counts this callable as one step until it returns.
     template <typename F>
     auto operator()(F&& f) {
-        return detail::tracker_client<F>(_tracker, std::forward<F>(f));
+        return progress_detail::tracker_client<F>(_tracker, std::forward<F>(f));
     }
 
     /// Number of tasks currently registered (in flight or not yet done).
-    size_t steps() const { return _tracker->steps(); }
+    [[nodiscard]] auto steps() const -> size_t { return _tracker->steps(); }
 
     /// Number of wrapped tasks that have finished.
-    size_t completed() const { return _tracker->completed(); }
+    [[nodiscard]] auto completed() const -> size_t { return _tracker->completed(); }
 };
 
 /** @} */

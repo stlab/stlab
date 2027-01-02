@@ -39,6 +39,9 @@
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -87,7 +90,7 @@ class serial_instance_t : public std::enable_shared_from_this<serial_instance_t>
     auto empty() -> bool {
         bool empty{false};
 
-        scope<lock_t>(_m, [&]() {
+        scope<lock_t>(_m, [&]() -> auto {
             empty = _queue.empty();
 
             if (empty) {
@@ -101,23 +104,28 @@ class serial_instance_t : public std::enable_shared_from_this<serial_instance_t>
     void all() {
         queue_t local_queue;
 
-        scope<lock_t>(_m, [&]() { std::swap(local_queue, _queue); });
+        scope<lock_t>(_m, [&]() -> auto { std::swap(local_queue, _queue); });
 
         while (!local_queue.empty()) {
             pop_front_unsafe(local_queue)();
         }
 
-        if (!empty()) _executor([_this(shared_from_this())]() noexcept { _this->all(); });
+        // Executor callbacks cannot propagate task or rescheduling failures.
+        // NOLINTNEXTLINE(bugprone-exception-escape)
+        if (!empty()) _executor([_this(shared_from_this())]() noexcept -> auto { _this->all(); });
     }
 
     void single() {
         task<void()> f;
 
-        scope<lock_t>(_m, [&]() { f = pop_front_unsafe(_queue); });
+        scope<lock_t>(_m, [&]() -> auto { f = pop_front_unsafe(_queue); });
 
         f();
 
-        if (!empty()) _executor([_this(shared_from_this())]() noexcept { _this->single(); });
+        if (!empty())
+            // Executor callbacks cannot propagate task or rescheduling failures.
+            // NOLINTNEXTLINE(bugprone-exception-escape)
+            _executor([_this(shared_from_this())]() noexcept -> auto { _this->single(); });
     }
 
     // The kickstart allows us to grab a pointer to either the single or all
@@ -142,7 +150,7 @@ public:
     void enqueue(F&& f) {
         bool running(true);
 
-        scope<lock_t>(_m, [&]() {
+        scope<lock_t>(_m, [&]() -> auto {
             _queue.emplace_back(std::forward<F>(f));
 
             // A trick to get the value of _running within the lock scope, but then
@@ -152,7 +160,7 @@ public:
         });
 
         if (!running) {
-            _executor([_this(shared_from_this())]() noexcept { _this->kickstart(); });
+            _executor([_this(shared_from_this())]() noexcept -> auto { _this->kickstart(); });
         }
     }
 
@@ -175,7 +183,7 @@ public:
     template <typename Executor>
     explicit serial_queue_t(Executor e, schedule_mode mode = schedule_mode::single) :
         _impl(std::make_shared<detail::serial_instance_t>(
-            [_e = std::move(e)](auto&& f) { _e(std::forward<decltype(f)>(f)); }, mode)) {}
+            [_e = std::move(e)](auto&& f) -> auto { _e(std::forward<decltype(f)>(f)); }, mode)) {}
 
     /// Returns an executor that enqueues `void() noexcept` tasks on this queue.
     ///
@@ -183,10 +191,9 @@ public:
     /// Like other executors, `operator()` returns `void` — tasks are not cancelable and no
     /// `future` carries their result. Suitable for fire-and-forget work on the serial context.
     [[nodiscard]] auto executor() const {
-        return [_impl =
-                    _impl](auto&& f) -> std::enable_if_t<std::is_nothrow_invocable_v<decltype(f)>> {
-            _impl->enqueue(std::forward<decltype(f)>(f));
-        };
+        return [_impl = _impl](auto&& f) -> void
+                   requires(std::is_nothrow_invocable_v<decltype(f)>)
+        { _impl->enqueue(std::forward<decltype(f)>(f)); };
     }
 
     /// Schedules `f(args...)` on this queue via `async` and returns the resulting `future`.

@@ -90,7 +90,7 @@ TEST_CASE_TEMPLATE(
                       join_form::any_range}) {
         CAPTURE(static_cast<int>(form));
         std::vector<task<void() noexcept>> queue;
-        auto executor = [&](task<void() noexcept> work) {
+        auto executor = [&](task<void() noexcept> work) -> auto {
             if (deferred) queue.push_back(std::move(work));
         };
         auto produce = []() -> T {
@@ -100,10 +100,11 @@ TEST_CASE_TEMPLATE(
         auto [p0, f0] = package<T()>(immediate_executor, produce);
         auto [p1, f1] = package<T()>(immediate_executor, produce);
         bool called = false;
-        auto result = join_for_test(form, executor, std::move(f0), std::move(f1), [&](auto&&...) {
-            called = true;
-            return 42;
-        });
+        auto result =
+            join_for_test(form, executor, std::move(f0), std::move(f1), [&](auto&&...) -> auto {
+                called = true;
+                return 42;
+            });
         p0();
         p1();
         if (deferred) REQUIRE_FALSE(result.is_ready());
@@ -130,7 +131,7 @@ TEST_CASE_TEMPLATE("future_join_abandoned_inputs_report_broken_promise", T, int,
         auto [p0, f0] = package<T()>(immediate_executor, produce);
         auto [p1, f1] = package<T()>(immediate_executor, produce);
         auto result = join_for_test(form, immediate_executor, std::move(f0), std::move(f1),
-                                    [](auto&&...) { return 42; });
+                                    [](auto&&...) -> auto { return 42; });
         p0 = {};
         p1 = {};
         REQUIRE(result.is_ready());
@@ -151,10 +152,10 @@ TEST_CASE("future_join_failures_preserve_all_and_any_selection_rules") {
                       join_form::any_range}) {
         CAPTURE(static_cast<int>(form));
         const bool any = form == join_form::any_arguments || form == join_form::any_range;
-        auto [p0, f0] = package<int()>(immediate_executor, [] { return 7; });
-        auto [p1, f1] = package<int()>(immediate_executor, [] { return 8; });
+        auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 7; });
+        auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 8; });
         auto result = join_for_test(form, immediate_executor, std::move(f0), std::move(f1),
-                                    [](auto&&...) { return 42; });
+                                    [](auto&&...) -> auto { return 42; });
         const auto first = std::make_exception_ptr(test_exception("first"));
         p0.set_exception(first);
         if (any) {
@@ -181,11 +182,11 @@ TEST_CASE("future_join_cancellation_releases_only_its_own_input_interest") {
     for (auto form : {join_form::all_arguments, join_form::any_arguments, join_form::all_range,
                       join_form::any_range}) {
         CAPTURE(static_cast<int>(form));
-        auto [p0, f0] = package<int()>(immediate_executor, [] { return 7; });
-        auto [p1, f1] = package<int()>(immediate_executor, [] { return 8; });
+        auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 7; });
+        auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 8; });
         auto retained = f0;
         auto result = join_for_test(form, immediate_executor, std::move(f0), std::move(f1),
-                                    [](auto&&...) { return 42; });
+                                    [](auto&&...) -> auto { return 42; });
         result.reset();
         CHECK_FALSE(p0.canceled());
         CHECK(p1.canceled());
@@ -199,13 +200,13 @@ TEST_CASE("future_join_extraction_failure_completes_the_aggregate") {
                       join_form::any_range}) {
         CAPTURE(static_cast<int>(form));
         bool should_throw = false;
-        auto produce = [&] { return throwing_join_value(should_throw); };
+        auto produce = [&]() -> auto { return throwing_join_value(should_throw); };
         auto [p0, f0] = package<throwing_join_value()>(immediate_executor, produce);
         auto [p1, f1] = package<throwing_join_value()>(immediate_executor, produce);
         std::vector<task<void() noexcept>> queue;
         auto result = join_for_test(
-            form, [&](task<void() noexcept> work) { queue.push_back(std::move(work)); }, f0,
-            std::move(f1), [](auto&&...) { return 42; });
+            form, [&](task<void() noexcept> work) -> auto { queue.push_back(std::move(work)); }, f0,
+            std::move(f1), [](auto&&...) -> auto { return 42; });
         p0();
         p1();
         should_throw = true;
@@ -220,11 +221,11 @@ TEST_CASE("future_join_any_selection_precedes_final_executor_dispatch") {
     bool range = false;
     SUBCASE("arguments") {}
     SUBCASE("range") { range = true; }
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 7; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 8; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 7; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 8; });
     std::vector<task<void() noexcept>> queue;
-    auto executor = [&](task<void() noexcept> work) { queue.push_back(std::move(work)); };
-    auto result = [&, first = std::move(f0), second = std::move(f1)]() mutable {
+    auto executor = [&](task<void() noexcept> work) -> auto { queue.push_back(std::move(work)); };
+    auto result = [&, first = std::move(f0), second = std::move(f1)]() mutable -> auto {
         if (!range) return when_any(executor, when_any_result, std::move(first), std::move(second));
         std::array inputs{std::move(first), std::move(second)};
         return when_any(executor, when_any_result, std::pair{inputs.begin(), inputs.end()});
@@ -243,12 +244,12 @@ TEST_CASE("future_join_concurrent_completion_during_registration") {
                       join_form::any_range}) {
         CAPTURE(static_cast<int>(form));
         for (int repeat = 0; repeat != 32; ++repeat) {
-            auto [p0, f0] = package<int()>(immediate_executor, [] { return 7; });
-            auto [p1, f1] = package<int()>(immediate_executor, [] { return 8; });
-            std::thread a([p = std::move(p0)]() mutable { p(); });
-            std::thread b([p = std::move(p1)]() mutable { p(); });
+            auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 7; });
+            auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 8; });
+            std::thread a([p = std::move(p0)]() mutable -> auto { p(); });
+            std::thread b([p = std::move(p1)]() mutable -> auto { p(); });
             auto result = join_for_test(form, immediate_executor, std::move(f0), std::move(f1),
-                                        [](auto&&...) { return 42; });
+                                        [](auto&&...) -> auto { return 42; });
             a.join();
             b.join();
             REQUIRE(result.is_ready());
@@ -264,10 +265,10 @@ TEST_CASE("future_join_ready_inputs_submit_user_work_without_running_inline") {
         std::vector<task<void() noexcept>> queue;
         bool executing = false;
         auto result = join_for_test(
-            form, [&](task<void() noexcept> work) { queue.push_back(std::move(work)); },
+            form, [&](task<void() noexcept> work) -> auto { queue.push_back(std::move(work)); },
             make_ready_future<int>(7, immediate_executor),
             make_ready_future<int>(8, immediate_executor),
-            [&](auto&&...) {
+            [&](auto&&...) -> auto {
                 CHECK(executing);
                 return 42;
             });
@@ -289,10 +290,10 @@ TEST_CASE("future_join_cancellation_before_queued_dispatch_does_not_invoke_user_
         std::vector<task<void() noexcept>> queue;
         bool called = false;
         auto result = join_for_test(
-            form, [&](task<void() noexcept> work) { queue.push_back(std::move(work)); },
+            form, [&](task<void() noexcept> work) -> auto { queue.push_back(std::move(work)); },
             make_ready_future<int>(7, immediate_executor),
             make_ready_future<int>(8, immediate_executor),
-            [&](auto&&...) {
+            [&](auto&&...) -> auto {
                 called = true;
                 return 42;
             });
@@ -306,13 +307,13 @@ TEST_CASE("future_join_cancellation_before_queued_dispatch_does_not_invoke_user_
 TEST_CASE("future_when_all_range_consumed_ready_copyable_values_are_not_copied") {
     annotate_counters counters;
     using value_t = std::optional<annotate>;
-    auto [p0, f0] =
-        package<value_t()>(immediate_executor, [&] { return value_t{std::in_place, counters}; });
+    auto [p0, f0] = package<value_t()>(immediate_executor,
+                                       [&]() -> auto { return value_t{std::in_place, counters}; });
     std::array futures{std::move(f0)};
     p0();
 
     auto result = when_all(
-        immediate_executor, [](std::vector<value_t> values) { return values; },
+        immediate_executor, [](std::vector<value_t> values) -> auto { return values; },
         std::pair{std::make_move_iterator(futures.begin()),
                   std::make_move_iterator(futures.end())});
     REQUIRE(!futures[0].valid());
@@ -330,7 +331,7 @@ TEST_CASE("future_when_all_range_preserves_shared_copyable_values") {
                        make_ready_future<std::string>("second", immediate_executor)};
 
     auto result = when_all(
-        immediate_executor, [](std::vector<std::string> values) { return values; },
+        immediate_executor, [](std::vector<std::string> values) -> auto { return values; },
         std::pair{futures.begin(), futures.end()});
 
     REQUIRE((await(std::move(result)) == std::vector<std::string>{"first", "second"}));
@@ -339,15 +340,15 @@ TEST_CASE("future_when_all_range_preserves_shared_copyable_values") {
 }
 
 TEST_CASE("future_when_all_range_transfers_move_only_values_in_input_order") {
-    auto [p0, f0] = package<std::unique_ptr<int>()>(immediate_executor,
-                                                    [] { return std::make_unique<int>(42); });
-    auto [p1, f1] = package<std::unique_ptr<int>()>(immediate_executor,
-                                                    [] { return std::make_unique<int>(7); });
+    auto [p0, f0] = package<std::unique_ptr<int>()>(
+        immediate_executor, []() -> auto { return std::make_unique<int>(42); });
+    auto [p1, f1] = package<std::unique_ptr<int>()>(
+        immediate_executor, []() -> auto { return std::make_unique<int>(7); });
     std::array futures{std::move(f0), std::move(f1)};
 
     auto result = when_all(
         immediate_executor,
-        [](std::vector<std::unique_ptr<int>> values) {
+        [](std::vector<std::unique_ptr<int>> values) -> auto {
             REQUIRE(values.size() == 2);
             return std::array{std::move(values[0]), std::move(values[1])};
         },
@@ -372,7 +373,7 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_void_empty_range") {
     std::vector<stlab::future<void>> emptyFutures;
 
     sut = when_all(
-        make_executor<0>(), [&_check = check]() { _check = true; },
+        make_executor<0>(), [&_check = check]() -> auto { _check = true; },
         std::make_pair(emptyFutures.begin(), emptyFutures.end()));
 
     check_valid_future(sut);
@@ -387,7 +388,7 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_empty_range") {
     std::vector<stlab::future<int>> emptyFutures;
 
     sut = when_all(
-        make_executor<0>(), [&_p = p](const std::vector<int>& v) { _p = v.size(); },
+        make_executor<0>(), [&_p = p](const std::vector<int>& v) -> auto { _p = v.size(); },
         std::make_pair(emptyFutures.begin(), emptyFutures.end()));
 
     check_valid_future(sut);
@@ -401,11 +402,11 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_range_with_one_eleme
     size_t p = 0;
     size_t r = 0;
     std::vector<stlab::future<int>> futures;
-    futures.push_back(async(make_executor<0>(), [] { return 42; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 42; }));
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p, &_r = r](std::vector<int> v) {
+        [&_p = p, &_r = r](std::vector<int> v) -> auto {
             _p = v.size();
             _r = v[0];
         },
@@ -428,20 +429,20 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_range_with_all_delay
     stlab::serial_queue_t const seriel_queue_3{stlab::default_executor};
 
     std::vector<stlab::future<void>> test_futures;
-    test_futures.emplace_back(stlab::async(seriel_queue_1.executor(), [] {
-        invoke_waiting([] { std::this_thread::sleep_for(0.1s); });
+    test_futures.emplace_back(stlab::async(seriel_queue_1.executor(), []() -> auto {
+        invoke_waiting([]() -> auto { std::this_thread::sleep_for(0.1s); });
     }));
 
-    test_futures.emplace_back(stlab::async(seriel_queue_2.executor(), [] {
-        invoke_waiting([] { std::this_thread::sleep_for(0.1s); });
+    test_futures.emplace_back(stlab::async(seriel_queue_2.executor(), []() -> auto {
+        invoke_waiting([]() -> auto { std::this_thread::sleep_for(0.1s); });
     }));
 
-    test_futures.emplace_back(stlab::async(seriel_queue_3.executor(), [] {
-        invoke_waiting([] { std::this_thread::sleep_for(0.1s); });
+    test_futures.emplace_back(stlab::async(seriel_queue_3.executor(), []() -> auto {
+        invoke_waiting([]() -> auto { std::this_thread::sleep_for(0.1s); });
     }));
     bool done{false};
     auto done_future = stlab::when_all(
-        stlab::default_executor, [&done] { done = true; },
+        stlab::default_executor, [&done]() -> auto { done = true; },
         std::make_pair(test_futures.begin(), test_futures.end()));
 
     stlab::await(std::move(done_future));
@@ -453,14 +454,14 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_range_with_many_elem
     size_t p = 0;
     size_t r = 0;
     std::vector<stlab::future<int>> futures;
-    futures.push_back(async(make_executor<0>(), [] { return 1; }));
-    futures.push_back(async(make_executor<0>(), [] { return 2; }));
-    futures.push_back(async(make_executor<0>(), [] { return 3; }));
-    futures.push_back(async(make_executor<0>(), [] { return 5; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 1; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 2; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 3; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 5; }));
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p, &_r = r](const std::vector<int>& v) {
+        [&_p = p, &_r = r](const std::vector<int>& v) -> auto {
             _p = v.size();
             for (auto i : v) {
                 _r += i;
@@ -484,12 +485,12 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     std::vector<stlab::future<int>> futures;
     futures.reserve(1000);
     for (auto i = 0; i < 1000; ++i) {
-        futures.push_back(async(make_executor<0>(), [] { return 1; }));
+        futures.push_back(async(make_executor<0>(), []() -> auto { return 1; }));
     }
 
     sut = when_all(
         immediate_executor,
-        [&_p = p, &_r = r](const std::vector<int>& v) {
+        [&_p = p, &_r = r](const std::vector<int>& v) -> auto {
             _p = v.size();
             for (auto i : v) {
                 _r += i;
@@ -516,16 +517,16 @@ TEST_CASE_FIXTURE(test_fixture<void>,
                   "future_when_all_void_range_with_diamond_formation_elements") {
     std::array v{0, 0, 0, 0};
     int r = 0;
-    auto start = async(make_executor<0>(), [] { return 4711; });
+    auto start = async(make_executor<0>(), []() -> auto { return 4711; });
     std::vector<stlab::future<void>> futures(4);
-    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) { _p = x + 1; });
-    futures[1] = start.then(make_executor<0>(), [&_p = v[1]](auto x) { _p = x + 2; });
-    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) { _p = x + 3; });
-    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) { _p = x + 5; });
+    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) -> auto { _p = x + 1; });
+    futures[1] = start.then(make_executor<0>(), [&_p = v[1]](auto x) -> auto { _p = x + 2; });
+    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) -> auto { _p = x + 3; });
+    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) -> auto { _p = x + 5; });
 
     sut = when_all(
         make_executor<1>(),
-        [&_r = r, &v]() {
+        [&_r = r, &v]() -> auto {
             for (auto i : v) {
                 _r += i;
             }
@@ -544,7 +545,8 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_int_empty_range") {
     std::vector<stlab::future<int>> emptyFutures;
 
     sut = when_all(
-        make_executor<0>(), [](const std::vector<int>& v) { return static_cast<int>(v.size()); },
+        make_executor<0>(),
+        [](const std::vector<int>& v) -> auto { return static_cast<int>(v.size()); },
         std::make_pair(emptyFutures.begin(), emptyFutures.end()));
     check_valid_future(sut);
     wait_until_future_completed(copy(sut));
@@ -556,11 +558,11 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_int_empty_range") {
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_int_range_with_one_element") {
     size_t p = 0;
     std::vector<stlab::future<int>> futures;
-    futures.push_back(async(make_executor<0>(), [] { return 42; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 42; }));
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p](std::vector<int> v) {
+        [&_p = p](std::vector<int> v) -> auto {
             _p = v.size();
             return v[0];
         },
@@ -578,14 +580,14 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_int_range_with_one_element
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_int_range_with_many_elements") {
     size_t p = 0;
     std::vector<stlab::future<int>> futures;
-    futures.push_back(async(make_executor<0>(), [] { return 1; }));
-    futures.push_back(async(make_executor<0>(), [] { return 2; }));
-    futures.push_back(async(make_executor<0>(), [] { return 3; }));
-    futures.push_back(async(make_executor<0>(), [] { return 5; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 1; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 2; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 3; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 5; }));
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p](const std::vector<int>& v) {
+        [&_p = p](const std::vector<int>& v) -> auto {
             _p = v.size();
             auto r = 0;
             for (auto i : v) {
@@ -613,16 +615,16 @@ start           sut
 */
 TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_int_range_with_diamond_formation_elements") {
     size_t p = 0;
-    auto start = async(make_executor<0>(), [] { return 4711; });
+    auto start = async(make_executor<0>(), []() -> auto { return 4711; });
     std::vector<stlab::future<int>> futures(4);
-    futures[0] = start.then(make_executor<0>(), [](auto x) { return x + 1; });
-    futures[1] = start.then(make_executor<0>(), [](auto x) { return x + 2; });
-    futures[2] = start.then(make_executor<0>(), [](auto x) { return x + 3; });
-    futures[3] = start.then(make_executor<0>(), [](auto x) { return x + 5; });
+    futures[0] = start.then(make_executor<0>(), [](auto x) -> auto { return x + 1; });
+    futures[1] = start.then(make_executor<0>(), [](auto x) -> auto { return x + 2; });
+    futures[2] = start.then(make_executor<0>(), [](auto x) -> auto { return x + 3; });
+    futures[3] = start.then(make_executor<0>(), [](auto x) -> auto { return x + 5; });
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p](const std::vector<int>& v) {
+        [&_p = p](const std::vector<int>& v) -> auto {
             _p = v.size();
             auto r = 0;
             for (auto i : v) {
@@ -644,14 +646,14 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_when_all_int_range_with_diamond_for
 TEST_CASE_FIXTURE(test_fixture<stlab::move_only>, "future_when_all_move_range_with_many_elements") {
     size_t p = 0;
     std::vector<stlab::future<stlab::move_only>> futures;
-    futures.push_back(async(make_executor<0>(), [] { return stlab::move_only{1}; }));
-    futures.push_back(async(make_executor<0>(), [] { return stlab::move_only{2}; }));
-    futures.push_back(async(make_executor<0>(), [] { return stlab::move_only{3}; }));
-    futures.push_back(async(make_executor<0>(), [] { return stlab::move_only{5}; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return stlab::move_only{1}; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return stlab::move_only{2}; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return stlab::move_only{3}; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return stlab::move_only{5}; }));
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p](const std::vector<stlab::move_only>& v) {
+        [&_p = p](const std::vector<stlab::move_only>& v) -> auto {
             _p = v.size();
             auto r = 0;
             for (const auto& i : v) {
@@ -682,19 +684,19 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_range_with_mutable_task")
     mutable_int func2;
     std::vector<future<mutable_int>> futures{
         async(stlab::default_executor,
-              [func = func1]() mutable {
+              [func = func1]() mutable -> auto {
                   func();
                   return func;
               }),
-        async(stlab::default_executor, [func = func2]() mutable {
+        async(stlab::default_executor, [func = func2]() mutable -> auto {
             func();
             return func;
         })};
     auto result = when_all(
         stlab::default_executor,
-        [](auto result_vec) {
+        [](auto result_vec) -> auto {
             return std::accumulate(result_vec.begin(), result_vec.end(), 0,
-                                   [](int sum, auto f) { return sum + f(); });
+                                   [](int sum, auto f) -> auto { return sum + f(); });
         },
         std::make_pair(futures.begin(), futures.end()));
 
@@ -712,14 +714,15 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_range_with_mutable_void_t
         }
     };
 
-    mutable_int func1{check};
-    mutable_int func2{check};
+    mutable_int func1{._check = check};
+    mutable_int func2{._check = check};
     std::vector<future<void>> futures{
-        async(stlab::default_executor, [func = func1]() mutable { func(); }),
-        async(stlab::default_executor, [func = func2]() mutable { func(); })};
+        async(stlab::default_executor, [func = func1]() mutable -> auto { func(); }),
+        async(stlab::default_executor, [func = func2]() mutable -> auto { func(); })};
 
     future<void> result = when_all(
-        stlab::default_executor, [_func = mutable_int{check}]() mutable { _func(); },
+        stlab::default_executor,
+        [_func = mutable_int{._check = check}]() mutable -> auto { _func(); },
         std::make_pair(futures.begin(), futures.end()));
 
     stlab::await(std::move(result));
@@ -739,7 +742,7 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_range_with_one_eleme
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p, &_r = r](const std::vector<int>& v) {
+        [&_p = p, &_r = r](const std::vector<int>& v) -> auto {
             _p = v.size();
             _r = v[0];
         },
@@ -759,13 +762,13 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_range_with_many_elem
     size_t r = 0;
     std::vector<stlab::future<int>> futures;
     futures.push_back(async(make_executor<0>(), []() -> int { throw test_exception("failure"); }));
-    futures.push_back(async(make_executor<0>(), [] { return 2; }));
-    futures.push_back(async(make_executor<0>(), [] { return 3; }));
-    futures.push_back(async(make_executor<0>(), [] { return 5; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 2; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 3; }));
+    futures.push_back(async(make_executor<0>(), []() -> auto { return 5; }));
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p, &_r = r](const std::vector<int>& v) {
+        [&_p = p, &_r = r](const std::vector<int>& v) -> auto {
             _p = v.size();
             for (auto i : v) {
                 _r += i;
@@ -793,7 +796,7 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_when_all_void_range_with_many_elem
 
     sut = when_all(
         make_executor<1>(),
-        [&_p = p, &_r = r](const std::vector<int>& v) {
+        [&_p = p, &_r = r](const std::vector<int>& v) -> auto {
             _p = v.size();
             for (auto i : v) {
                 _r += i;
@@ -823,14 +826,14 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     int r = 0;
     auto start = async(make_executor<0>(), []() -> int { throw test_exception("failure"); });
     std::vector<stlab::future<void>> futures(4);
-    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) { _p = x + 1; });
-    futures[1] = start.then(make_executor<0>(), [&_p = v[1]](auto x) { _p = x + 2; });
-    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) { _p = x + 3; });
-    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) { _p = x + 5; });
+    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) -> auto { _p = x + 1; });
+    futures[1] = start.then(make_executor<0>(), [&_p = v[1]](auto x) -> auto { _p = x + 2; });
+    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) -> auto { _p = x + 3; });
+    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) -> auto { _p = x + 5; });
 
     sut = when_all(
         make_executor<1>(),
-        [&_r = r, &v]() {
+        [&_r = r, &v]() -> auto {
             for (auto i : v) {
                 _r += i;
             }
@@ -855,14 +858,15 @@ TEST_CASE_FIXTURE(
     int r = 0;
     auto start = async(make_executor<0>(), []() -> int { return 42; });
     std::vector<stlab::future<void>> futures(4);
-    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) { _p = x + 1; });
-    futures[1] = start.then(make_executor<0>(), [](auto) { throw test_exception("failure"); });
-    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) { _p = x + 3; });
-    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) { _p = x + 5; });
+    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) -> auto { _p = x + 1; });
+    futures[1] =
+        start.then(make_executor<0>(), [](auto) -> auto { throw test_exception("failure"); });
+    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) -> auto { _p = x + 3; });
+    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) -> auto { _p = x + 5; });
 
     sut = when_all(
         make_executor<1>(),
-        [&_r = r, &v]() {
+        [&_r = r, &v]() -> auto {
             for (auto i : v) {
                 _r += i;
             }
@@ -883,13 +887,13 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     int const r = 0;
     auto start = async(make_executor<0>(), []() -> int { return 42; });
     std::vector<stlab::future<void>> futures(4);
-    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) { _p = x + 1; });
-    futures[1] = start.then(make_executor<0>(), [&_p = v[1]](auto x) { _p = x + 2; });
-    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) { _p = x + 3; });
-    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) { _p = x + 5; });
+    futures[0] = start.then(make_executor<0>(), [&_p = v[0]](auto x) -> auto { _p = x + 1; });
+    futures[1] = start.then(make_executor<0>(), [&_p = v[1]](auto x) -> auto { _p = x + 2; });
+    futures[2] = start.then(make_executor<0>(), [&_p = v[2]](auto x) -> auto { _p = x + 3; });
+    futures[3] = start.then(make_executor<0>(), [&_p = v[3]](auto x) -> auto { _p = x + 5; });
 
     sut = when_all(
-        make_executor<1>(), []() { throw test_exception("failure"); },
+        make_executor<1>(), []() -> auto { throw test_exception("failure"); },
         std::make_pair(futures.begin(), futures.end()));
 
     wait_until_future_fails<test_exception>(copy(sut));
@@ -908,17 +912,17 @@ TEST_CASE_FIXTURE(
     std::vector<stlab::future<int>> futures;
     futures.reserve(500);
     for (auto i = 0; i < 500; ++i) {
-        futures.push_back(async(make_executor<0>(), [] { return 1; }));
+        futures.push_back(async(make_executor<0>(), []() -> auto { return 1; }));
     }
     futures.push_back(async(make_executor<0>(), []() -> int { throw test_exception("failure"); }));
 
     for (auto i = 0; i < 499; ++i) {
-        futures.push_back(async(make_executor<0>(), [] { return 1; }));
+        futures.push_back(async(make_executor<0>(), []() -> auto { return 1; }));
     }
 
     sut = when_all(
         immediate_executor,
-        [&_p = p, &_r = r](const std::vector<int>& v) {
+        [&_p = p, &_r = r](const std::vector<int>& v) -> auto {
             _p = v.size();
             for (auto i : v) {
                 _r += i;

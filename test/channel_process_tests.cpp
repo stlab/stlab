@@ -33,7 +33,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_one_step
     std::atomic_int index{0};
     std::vector<int> results(10, 0);
 
-    auto check = _receive[0] | channel_test_helper::sum<1>() | [&](int x) {
+    auto check = _receive[0] | channel_test_helper::sum<1>() | [&](int x) -> auto {
         results[index] = x;
         ++index;
     };
@@ -43,7 +43,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_one_step
         _send[0](i);
     }
 
-    wait_until_done([&] { return index == 10; });
+    wait_until_done([&]() -> auto { return index == 10; });
 
     for (auto i = 0; i < 10; ++i) {
         REQUIRE(results[i] == i);
@@ -54,7 +54,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_one_step
     std::atomic_int index{0};
     std::vector<int> results(10, 0);
 
-    auto check = _receive[0] | channel_test_helper::sum<1>() | [&](int x) {
+    auto check = _receive[0] | channel_test_helper::sum<1>() | [&](int x) -> auto {
         results[x] = x;
         ++index;
     };
@@ -62,13 +62,14 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_one_step
     _receive[0].set_ready();
     std::vector<stlab::future<void>> f(10);
     for (auto i = 0; i < 10; ++i) {
-        f.push_back(stlab::async(stlab::default_executor, [_send = _send[0], i] { _send(i); }));
+        f.push_back(
+            stlab::async(stlab::default_executor, [_send = _send[0], i]() -> auto { _send(i); }));
     }
 
-    wait_until_done([&] { return index == 10; });
+    wait_until_done([&]() -> auto { return index == 10; });
 
     for (auto i = 0; i < 10; ++i) {
-        REQUIRE(std::find(results.begin(), results.end(), i) != results.end());
+        REQUIRE(std::ranges::find(results, i) != results.end());
     }
 }
 
@@ -76,7 +77,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_two_step
     std::atomic_int index{0};
     std::vector<int> results(5, 0);
 
-    auto check = _receive[0] | channel_test_helper::sum<2>() | [&](int x) {
+    auto check = _receive[0] | channel_test_helper::sum<2>() | [&](int x) -> auto {
         results[index] = x;
         ++index;
     };
@@ -86,7 +87,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_two_step
         _send[0](i);
     }
 
-    wait_until_done([&] { return index == 5; });
+    wait_until_done([&]() -> auto { return index == 5; });
 
     std::array expectation{1, 5, 9, 13, 17};
     for (auto i = 0; i < 5; ++i) {
@@ -99,18 +100,19 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_two_step
     std::vector<std::vector<int>> results;
 
     auto check =
-        _receive[0] | channel_test_helper::collector<2>() | [&](const std::vector<int>& x) {
-            results.push_back(x);
-            ++index;
-        };
+        _receive[0] | channel_test_helper::collector<2>() | [&](const std::vector<int>& x) -> auto {
+        results.push_back(x);
+        ++index;
+    };
 
     _receive[0].set_ready();
     std::vector<stlab::future<void>> f(10);
     for (auto i = 0; i < 10; ++i) {
-        f.push_back(stlab::async(stlab::default_executor, [_send = _send[0], i] { _send(i); }));
+        f.push_back(
+            stlab::async(stlab::default_executor, [_send = _send[0], i]() -> auto { _send(i); }));
     }
 
-    wait_until_done([&] { return index == 5; });
+    wait_until_done([&]() -> auto { return index == 5; });
 
     std::vector<int> expectations = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
     REQUIRE(results.size() == std::size_t(5));
@@ -118,7 +120,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_two_step
     for (const auto& c : results) {
         REQUIRE(c.size() == std::size_t(2));
         for (auto i : c) {
-            auto it = std::find(expectations.begin(), expectations.end(), i);
+            auto it = std::ranges::find(expectations, i);
             REQUIRE(it != expectations.end());
             expectations.erase(it);
         }
@@ -128,14 +130,14 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_two_step
 TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_many_steps") {
     std::atomic_int result{0};
 
-    auto check = _receive[0] | channel_test_helper::sum<10>() | [&](int x) { result = x; };
+    auto check = _receive[0] | channel_test_helper::sum<10>() | [&](int x) -> auto { result = x; };
 
     _receive[0].set_ready();
     for (auto i = 0; i < 10; ++i) {
         _send[0](i);
     }
 
-    wait_until_done([&] { return result != 0; });
+    wait_until_done([&]() -> auto { return result != 0; });
 
     REQUIRE(result == 45);
 }
@@ -143,15 +145,16 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_many_ste
 TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_process_with_many_steps_async") {
     std::atomic_int result{0};
 
-    auto check = _receive[0] | channel_test_helper::sum<10>() | [&](int x) { result = x; };
+    auto check = _receive[0] | channel_test_helper::sum<10>() | [&](int x) -> auto { result = x; };
 
     _receive[0].set_ready();
     std::vector<stlab::future<void>> f(10);
     for (auto i = 0; i < 10; ++i) {
-        f.push_back(stlab::async(stlab::default_executor, [_send = _send[0], i] { _send(i); }));
+        f.push_back(
+            stlab::async(stlab::default_executor, [_send = _send[0], i]() -> auto { _send(i); }));
     }
 
-    wait_until_done([&] { return result != 0; });
+    wait_until_done([&]() -> auto { return result != 0; });
 
     REQUIRE(result == 45);
 }
@@ -163,22 +166,22 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_split_process_one_ste
     std::vector<int> results2(10, 0);
 
     auto check1 = _receive[0] | channel_test_helper::sum<1>() |
-                  [&_index = index1, &_results = results1](int x) {
-                      _results[x] = x;
-                      ++_index;
-                  };
+                  [&_index = index1, &_results = results1](int x) -> auto {
+        _results[x] = x;
+        ++_index;
+    };
     auto check2 = _receive[0] | channel_test_helper::sum<1>() |
-                  [&_index = index2, &_results = results2](int x) {
-                      _results[x] = x;
-                      ++_index;
-                  };
+                  [&_index = index2, &_results = results2](int x) -> auto {
+        _results[x] = x;
+        ++_index;
+    };
 
     _receive[0].set_ready();
     for (auto i = 0; i < 10; ++i) {
         _send[0](i);
     }
 
-    wait_until_done([&] { return index1 == 10 && index2 == 10; });
+    wait_until_done([&]() -> auto { return index1 == 10 && index2 == 10; });
 
     for (auto i = 0; i < 10; ++i) {
         REQUIRE(results1[i] == i);
@@ -193,22 +196,22 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_split_process_two_ste
     std::vector<int> results2(5);
 
     auto check1 = _receive[0] | channel_test_helper::sum<2>() |
-                  [&_index = index1, &_results = results1](int x) {
-                      _results[_index] = x;
-                      ++_index;
-                  };
+                  [&_index = index1, &_results = results1](int x) -> auto {
+        _results[_index] = x;
+        ++_index;
+    };
     auto check2 = _receive[0] | channel_test_helper::sum<2>() |
-                  [&_index = index2, &_results = results2](int x) {
-                      _results[_index] = x;
-                      ++_index;
-                  };
+                  [&_index = index2, &_results = results2](int x) -> auto {
+        _results[_index] = x;
+        ++_index;
+    };
 
     _receive[0].set_ready();
     for (auto i = 0; i < 10; ++i) {
         _send[0](i);
     }
 
-    wait_until_done([&] { return index1 == 5 && index2 == 5; });
+    wait_until_done([&]() -> auto { return index1 == 5 && index2 == 5; });
 
     const std::array expectation{1, 5, 9, 13, 17};
     for (auto i = 0; i < 5; ++i) {
@@ -221,17 +224,17 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1, "int_channel_split_process_many_st
     std::atomic_int result1{0};
     std::atomic_int result2{0};
 
-    auto check1 =
-        _receive[0] | channel_test_helper::sum<10>() | [&_result = result1](int x) { _result = x; };
-    auto check2 =
-        _receive[0] | channel_test_helper::sum<10>() | [&_result = result2](int x) { _result = x; };
+    auto check1 = _receive[0] | channel_test_helper::sum<10>() |
+                  [&_result = result1](int x) -> auto { _result = x; };
+    auto check2 = _receive[0] | channel_test_helper::sum<10>() |
+                  [&_result = result2](int x) -> auto { _result = x; };
 
     _receive[0].set_ready();
     for (auto i = 0; i < 10; ++i) {
         _send[0](i);
     }
 
-    wait_until_done([&] { return result1 != 0 && result2 != 0; });
+    wait_until_done([&]() -> auto { return result1 != 0 && result2 != 0; });
 
     REQUIRE(result1 == 45);
     REQUIRE(result2 == 45);
@@ -244,7 +247,7 @@ TEST_CASE("int_channel_process_with_two_steps_timed") {
 
     std::tie(send, receive) = stlab::channel<int>(channel_test_helper::manual_scheduler());
 
-    auto check = receive | channel_test_helper::timed_sum() | [&](int x) { result = x; };
+    auto check = receive | channel_test_helper::timed_sum() | [&](int x) -> auto { result = x; };
 
     receive.set_ready();
     send(42);
@@ -261,7 +264,8 @@ TEST_CASE("int_channel_process_with_two_steps_timed") {
     channel_test_helper::manual_scheduler::run_next_task();
 
     while (result == 0) {
-        invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
+        invoke_waiting(
+            []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
     }
 
     REQUIRE(result == 42);
@@ -275,19 +279,21 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1,
 
     std::tie(send, receive) = stlab::channel<int>(stlab::default_executor);
 
-    auto check = receive | channel_test_helper::timed_sum(2) | [&](int x) { result = x; };
+    auto check = receive | channel_test_helper::timed_sum(2) | [&](int x) -> auto { result = x; };
 
     receive.set_ready();
     send(42);
 
     while (channel_test_helper::timed_sum::current_sum() != 42) {
-        invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
+        invoke_waiting(
+            []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
     }
 
     send(43);
 
     while (result == 0) {
-        invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
+        invoke_waiting(
+            []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
     }
 
     REQUIRE(result == 85);
@@ -319,18 +325,17 @@ TEST_CASE("int_channel_process_set_error_is_called_on_upstream_error") {
 
     std::tie(send, receive) = stlab::channel<int>(stlab::default_executor);
 
-    auto result = receive |
-                  [](auto v) {
-                      if (always_true) throw std::runtime_error{""};
-                      return v;
-                  } |
-                  process_with_set_error{check} | [](int) {};
+    auto result = receive | [](auto v) -> auto {
+        if (always_true) throw std::runtime_error{""};
+        return v;
+    } | process_with_set_error{check} | [](int) -> auto {};
 
     receive.set_ready();
     send(42);
 
     while (!check) {
-        invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
+        invoke_waiting(
+            []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
     }
 
     REQUIRE(check.load());
@@ -359,18 +364,17 @@ TEST_CASE("int_channel_process_close_is_called_on_upstream_error") {
 
     std::tie(send, receive) = stlab::channel<int>(stlab::default_executor);
 
-    auto result = receive |
-                  [](auto v) {
-                      if (always_true) throw std::runtime_error{""};
-                      return v;
-                  } |
-                  process_with_close{check} | [](int) {};
+    auto result = receive | [](auto v) -> auto {
+        if (always_true) throw std::runtime_error{""};
+        return v;
+    } | process_with_close{check} | [](int) -> auto {};
 
     receive.set_ready();
     send(42);
 
     while (!check) {
-        invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
+        invoke_waiting(
+            []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(10)); });
     }
 
     REQUIRE(check.load());

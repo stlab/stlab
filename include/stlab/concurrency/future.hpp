@@ -97,6 +97,9 @@ move-only dispatch is correct (`std::is_copy_constructible` is defective for suc
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -155,6 +158,10 @@ auto monostate_to_void(T&& a) {
     if constexpr (is_monostate_v<std::decay_t<T>>) {
         return;
     } else {
+        // LLVM's MSVC model can assume uniqueness despite another live future owner.
+        // https://github.com/llvm/llvm-project/issues/258199; remove after the shared-value
+        // extraction regression passes analysis without this annotation.
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.Move)
         return std::forward<T>(a);
     }
 }
@@ -174,11 +181,11 @@ auto monostate_to_empty_tuple(T&& a) {
 template <class F, class... Args>
 auto invoke_remove_monostate_arguments(F&& f, Args&&... args) {
     return std::apply(
-        [&](auto&&... bargs) {
+        [&](auto&&... bargs) -> auto {
             return std::forward<F>(f)(std::forward<decltype(bargs)>(bargs)...);
         },
         std::apply(
-            [&](auto&&... bargs) {
+            [&](auto&&... bargs) -> auto {
                 return std::tuple_cat(monostate_to_empty_tuple(std::forward<Args>(bargs))...);
             },
             std::forward_as_tuple(std::forward<Args>(args)...)));
@@ -416,6 +423,10 @@ struct shared_base<T, enable_if_copyable<void_to_monostate_t<T>>>
 
     template <class F>
     auto recover(future<T>&& p, F&& f) {
+        // MSVC weak-count modeling can discard a live strong owner:
+        // https://github.com/llvm/llvm-project/issues/258199. Remove when the ownership
+        // reproducer passes analysis without this annotation.
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete)
         return recover(std::move(p), _executor, std::forward<F>(f));
     }
 
@@ -424,25 +435,30 @@ struct shared_base<T, enable_if_copyable<void_to_monostate_t<T>>>
         using result_type = detail::result_t<F, future<T>>;
 
         auto [pro, fut] = package<result_type()>(
-            executor, [_f = std::forward<F>(f), _p = std::move(p)]() mutable {
+            executor, [_f = std::forward<F>(f), _p = std::move(p)]() mutable -> auto {
                 return std::move(_f)(std::move(_p));
             });
 
-        bool ready{false};
         {
+            // MSVC weak-count modeling can discard a live strong owner:
+            // https://github.com/llvm/llvm-project/issues/258199. Remove when the ownership
+            // reproducer passes analysis without this annotation.
+            // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete)
             std::unique_lock<std::mutex> lock(_mutex);
-            ready = _ready;
-            if (!ready) _then.emplace_back(std::move(executor), std::move(pro));
+            if (!_ready) {
+                _then.emplace_back(std::move(executor), std::move(pro));
+                return std::move(fut);
+            }
         }
 
-        if (ready) executor(std::move(pro)); // cannot reference this after here
+        executor(std::move(pro)); // cannot reference this after here
 
         return std::move(fut);
     }
 
     template <class F>
     void _detach(future<T>&& p, F&& f) {
-        auto pro = [_f = std::forward<F>(f), _p = std::move(p)]() mutable noexcept {
+        auto pro = [_f = std::forward<F>(f), _p = std::move(p)]() mutable noexcept -> auto {
             std::move(_f)(std::move(_p));
         };
 
@@ -456,9 +472,10 @@ struct shared_base<T, enable_if_copyable<void_to_monostate_t<T>>>
         if (ready) std::move(pro)(); // cannot reference this after here
     }
 
-    void _detach(future<T>&& p) noexcept {
+    void _detach(future<T>&& p) {
         std::unique_lock<std::mutex> lock(_mutex);
-        if (!_ready) _then.emplace_back([](auto&&) {}, [_p = std::move(p)]() noexcept {});
+        if (!_ready)
+            _then.emplace_back([](auto&&) -> auto {}, [_p = std::move(p)]() noexcept -> auto {});
     }
 
     template <class F>
@@ -515,17 +532,29 @@ struct shared_base<T, enable_if_copyable<void_to_monostate_t<T>>>
     }
 
     auto get_ready_r(bool unique) -> type {
+        // LLVM's MSVC model can assume uniqueness despite another live future owner.
+        // https://github.com/llvm/llvm-project/issues/258199; remove after the shared-value
+        // extraction regression passes analysis without this annotation.
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.Move)
         if (!unique) return get_ready();
 
         assert(is_ready() && "FATAL (sean.parent) : get_ready() called but not ready!");
 
         if (_exception) std::rethrow_exception(_exception);
+        // The same ownership-model issue can invent an earlier unique extraction.
+        // https://github.com/llvm/llvm-project/issues/258199; remove after the shared-value
+        // extraction regression passes analysis without this annotation.
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.Move)
         return std::move(*_result);
     }
 
     auto get_try() -> std::optional<type> {
         bool ready = false;
         {
+            // MSVC weak-count modeling can discard a live strong owner:
+            // https://github.com/llvm/llvm-project/issues/258199. Remove when the ownership
+            // reproducer passes analysis without this annotation.
+            // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete)
             std::unique_lock<std::mutex> lock(_mutex);
             ready = _ready;
         }
@@ -570,6 +599,10 @@ struct shared_base<T, enable_if_not_copyable<void_to_monostate_t<T>>>
 
     template <class F>
     auto recover(future<T>&& p, F&& f) {
+        // MSVC weak-count modeling can discard a live strong owner:
+        // https://github.com/llvm/llvm-project/issues/258199. Remove when the ownership
+        // reproducer passes analysis without this annotation.
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete)
         return recover(std::move(p), _executor, std::forward<F>(f));
     }
 
@@ -583,27 +616,30 @@ struct shared_base<T, enable_if_not_copyable<void_to_monostate_t<T>>>
         using result_type = detail::result_t<F, future<T>>;
 
         auto [pro, fut] = package<result_type()>(
-            executor, [_f = std::forward<F>(f), _p = std::move(p)]() mutable {
+            executor, [_f = std::forward<F>(f), _p = std::move(p)]() mutable -> auto {
                 return std::move(_f)(std::move(_p));
             });
 
-        bool ready{false};
         {
+            // MSVC weak-count modeling can discard a live strong owner:
+            // https://github.com/llvm/llvm-project/issues/258199. Remove when the ownership
+            // reproducer passes analysis without this annotation.
+            // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete)
             std::unique_lock<std::mutex> lock(_mutex);
-            ready = _ready;
-            if (!ready) {
+            if (!_ready) {
                 assert(!_then.second && "recover: _then slot already occupied");
                 _then = {std::move(executor), std::move(pro)};
+                return std::move(fut);
             }
         }
-        if (ready) executor(std::move(pro)); // cannot reference this after here
+        executor(std::move(pro)); // cannot reference this after here
 
         return std::move(fut);
     }
 
     template <class F>
     void _detach(future<T>&& p, F&& f) {
-        auto pro = [_f = std::forward<F>(f), _p = std::move(p)]() mutable noexcept {
+        auto pro = [_f = std::forward<F>(f), _p = std::move(p)]() mutable noexcept -> auto {
             std::move(_f)(std::move(_p));
         };
 
@@ -619,7 +655,8 @@ struct shared_base<T, enable_if_not_copyable<void_to_monostate_t<T>>>
 
     void _detach(future<T>&& p) noexcept {
         std::unique_lock<std::mutex> lock(_mutex);
-        if (!_ready) _then = then_t([](auto&&) {}, [_p = std::move(p)]() noexcept {});
+        if (!_ready)
+            _then = then_t([](auto&&) -> auto {}, [_p = std::move(p)]() noexcept -> auto {});
     }
 
     template <class F>
@@ -680,6 +717,10 @@ struct shared_base<T, enable_if_not_copyable<void_to_monostate_t<T>>>
     auto get_try() -> std::optional<T> {
         bool ready = false;
         {
+            // MSVC weak-count modeling can discard a live strong owner:
+            // https://github.com/llvm/llvm-project/issues/258199. Remove when the ownership
+            // reproducer passes analysis without this annotation.
+            // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete)
             std::unique_lock<std::mutex> lock(_mutex);
             ready = _ready;
         }
@@ -758,11 +799,13 @@ struct shared<F, R(Args...)> final : shared_base<R>, shared_task<Args...> {
 
     shared(executor_t s, F&& f) : shared_base<R>(std::move(s)), _f(std::move(f)) {}
 
+    // Invocation is statically noexcept; ownership or argument-transfer failures are terminal.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     void operator()(Args... args) noexcept override {
         static_assert(
             std::is_nothrow_invocable_v<F, decltype(promise{this->shared_from_this()}), Args...>);
         assert(!this->weak_from_this().expired());
-        std::move (*_f)(promise{this->shared_from_this()}, std::move(args)...);
+        std::move (*_f)(promise{this->shared_from_this()}, std::forward<Args>(args)...);
         // After invoking `_f`, it is not destructed because it could be satisfying the promise
         // asynchronously. `_f` is responsible for any cleanup prior to the future being released
         // and must be aware that it may be destructed at any time after this point.
@@ -926,10 +969,11 @@ public:
     /// (default executor).
     template <class F>
     auto then(F&& f) const& {
-        return recover([_f = std::forward<F>(f)](future<result_type>&& p) mutable {
-            return invoke_remove_monostate_arguments(
-                std::move(_f),
-                invoke_void_to_monostate_result([&] { return std::move(p).get_ready(); }));
+        return recover([_f = std::forward<F>(f)](future<result_type>&& p) mutable -> auto {
+            return invoke_remove_monostate_arguments(std::move(_f),
+                                                     invoke_void_to_monostate_result([&]() -> auto {
+                                                         return std::move(p).get_ready();
+                                                     }));
         });
     }
 
@@ -949,29 +993,34 @@ public:
     /// future's value.
     template <class E, class F>
     auto then(E&& executor, F&& f) const& {
-        return recover(
-            std::forward<E>(executor), [_f = std::forward<F>(f)](future<result_type>&& p) mutable {
-                return invoke_remove_monostate_arguments(
-                    std::move(_f),
-                    invoke_void_to_monostate_result([&] { return std::move(p).get_ready(); }));
-            });
+        return recover(std::forward<E>(executor),
+                       [_f = std::forward<F>(f)](future<result_type>&& p) mutable -> auto {
+                           return invoke_remove_monostate_arguments(
+                               std::move(_f), invoke_void_to_monostate_result([&]() -> auto {
+                                   return std::move(p).get_ready();
+                               }));
+                       });
     }
 
     /// Pipe operator: same as `then(etp.executor(), etp.task())`.
     template <class F>
     auto operator|(executor_task_pair<F> etp) const& {
-        return then(std::move(etp)._executor, std::move(etp)._f);
+        // Bind both members before forwarding; reference task members remain borrowed.
+        auto& executor = etp._executor;
+        auto&& task = std::move(etp)._f;
+        return then(std::move(executor), std::forward<decltype(task)>(task));
     }
 
     /// Returns a future that completes with the result of `f` applied to this future's value
     /// (default executor). Rvalue overload; consumes `*this`.
     template <class F>
     auto then(F&& f) && {
-        return std::move(*this).recover([_f = std::forward<F>(f)](future<result_type>&& p) mutable {
-            return invoke_remove_monostate_arguments(
-                std::move(_f),
-                invoke_void_to_monostate_result([&] { return std::move(p).get_ready(); }));
-        });
+        return std::move(*this).recover(
+            [_f = std::forward<F>(f)](future<result_type>&& p) mutable -> auto {
+                return invoke_remove_monostate_arguments(
+                    std::move(_f), invoke_void_to_monostate_result(
+                                       [&]() -> auto { return std::move(p).get_ready(); }));
+            });
     }
 
     /// Pipe operator: same as `then(f)`. Rvalue overload; consumes `*this`.
@@ -985,10 +1034,11 @@ public:
     template <class E, class F>
     auto then(E&& executor, F&& f) && {
         return std::move(*this).recover(
-            std::forward<E>(executor), [_f = std::forward<F>(f)](future<result_type>&& p) mutable {
+            std::forward<E>(executor),
+            [_f = std::forward<F>(f)](future<result_type>&& p) mutable -> auto {
                 return invoke_remove_monostate_arguments(
-                    std::move(_f),
-                    invoke_void_to_monostate_result([&] { return std::move(p).get_ready(); }));
+                    std::move(_f), invoke_void_to_monostate_result(
+                                       [&]() -> auto { return std::move(p).get_ready(); }));
             });
     }
 
@@ -996,7 +1046,9 @@ public:
     /// `*this`.
     template <class F>
     auto operator|(executor_task_pair<F> etp) && {
-        return std::move(*this).then(std::move(etp)._executor, std::move(etp)._f);
+        auto& executor = etp._executor;
+        auto&& task = std::move(etp)._f;
+        return std::move(*this).then(std::move(executor), std::forward<decltype(task)>(task));
     }
 
     /// Returns a future that completes with the result of `f` given this future (possibly in error
@@ -1021,7 +1073,9 @@ public:
     /// Pipe operator: same as `recover(etp.executor(), etp.task())`.
     template <class F>
     auto operator^(executor_task_pair<F> etp) const& {
-        return recover(std::move(etp)._executor, std::move(etp)._f);
+        auto& executor = etp._executor;
+        auto&& task = std::move(etp)._f;
+        return recover(std::move(executor), std::forward<decltype(task)>(task));
     }
 
     /// Returns a future that completes with the result of `f` given this future (possibly in error
@@ -1050,7 +1104,9 @@ public:
     /// `*this`.
     template <class F>
     auto operator^(executor_task_pair<F> etp) && {
-        return std::move(*this).recover(std::move(etp)._executor, std::move(etp)._f);
+        auto& executor = etp._executor;
+        auto&& task = std::move(etp)._f;
+        return std::move(*this).recover(std::move(executor), std::forward<decltype(task)>(task));
     }
 
     /// Drops this future without cancelling the associated task.
@@ -1165,9 +1221,10 @@ public:
     /// (rvalue only).
     template <class F>
     auto then(F&& f) && {
-        return std::move(*this).recover([_f = std::forward<F>(f)](future<result_type>&& p) mutable {
-            return std::move(_f)(std::move(p).get_ready());
-        });
+        return std::move(*this).recover(
+            [_f = std::forward<F>(f)](future<result_type>&& p) mutable -> auto {
+                return std::move(_f)(std::move(p).get_ready());
+            });
     }
 
     /// @name Pipe operators (`operator|`, `operator^`)
@@ -1184,16 +1241,19 @@ public:
     /// future's value.
     template <class E, class F>
     auto then(E&& executor, F&& f) && {
-        return std::move(*this).recover(std::forward<E>(executor),
-                                        [_f = std::forward<F>(f)](future<result_type>&& p) mutable {
-                                            return std::move(_f)(std::move(p).get_ready());
-                                        });
+        return std::move(*this).recover(
+            std::forward<E>(executor),
+            [_f = std::forward<F>(f)](future<result_type>&& p) mutable -> auto {
+                return std::move(_f)(std::move(p).get_ready());
+            });
     }
 
     /// Pipe operator: same as `then(etp.executor(), etp.task())`.
     template <class F>
     auto operator|(executor_task_pair<F> etp) && {
-        return std::move(*this).then(std::move(etp)._executor, std::move(etp)._f);
+        auto& executor = etp._executor;
+        auto&& task = std::move(etp)._f;
+        return std::move(*this).then(std::move(executor), std::forward<decltype(task)>(task));
     }
 
     /// Returns a future that completes with the result of `f` given this future (possibly in error
@@ -1220,7 +1280,9 @@ public:
     /// Pipe operator: same as `recover(etp.executor(), etp.task())`.
     template <class F>
     auto operator^(executor_task_pair<F> etp) && {
-        return std::move(*this).recover(std::move(etp)._executor, std::move(etp)._f);
+        auto& executor = etp._executor;
+        auto&& task = std::move(etp)._f;
+        return std::move(*this).recover(std::move(executor), std::forward<decltype(task)>(task));
     }
 
     /// Drops this future without cancelling the associated task.
@@ -1291,43 +1353,47 @@ auto package(E&& executor, F&& f)
         auto p = detail::make_shared_state<detail::reduced_signature_t<Sig>>(
             std::forward<E>(executor),
             [_f = std::make_optional(std::forward<F>(f)),
-             _hold = future<void>{}](auto&& promise, auto&&... args) mutable noexcept {
+             _hold = future<void>{}](auto&& promise, auto&&... args) mutable noexcept -> auto {
                 assert(_f && "packaged task invoked twice");
                 try {
                     auto r = std::move(*_f)(std::forward<decltype(args)>(args)...);
                     try {
                         _hold = std::move(r).recover(
                             immediate_executor,
-                            [_p = std::move(promise)](result_t&& f) mutable noexcept {
+                            [_p = std::forward<decltype(promise)>(promise)](
+                                result_t&& f) mutable noexcept -> auto {
                                 if (auto e = f.exception()) {
                                     std::move(_p).set_exception(std::move(e));
                                 } else {
                                     std::move(_p).set_value(invoke_void_to_monostate_result(
-                                        [&] { return std::move(f).get_ready(); }));
+                                        [&]() -> auto { return std::move(f).get_ready(); }));
                                 }
                             });
-                    } catch (...) {
+                    } catch (...) { // NOLINT(bugprone-empty-catch)
                         /* NOTE: an exception here is reported as a broken promise. Ideally recover
                          * would be passed the initial promise (it flows through the chain), but the
                          * API isn't there yet. */
                     }
                 } catch (...) {
-                    std::move(promise).set_exception(std::current_exception());
+                    std::forward<decltype(promise)>(promise).set_exception(
+                        std::current_exception());
                 }
                 _f.reset();
             });
         return {detail::packaged_task_from_signature_t<Sig>{p}, result_t{p}};
     } else {
         auto p = detail::make_shared_state<Sig>(
-            std::forward<E>(executor), [_f = std::make_optional(std::forward<F>(f))](
-                                           auto&& promise, auto&&... args) mutable noexcept {
+            std::forward<E>(executor),
+            [_f = std::make_optional(std::forward<F>(f))](auto&& promise,
+                                                          auto&&... args) mutable noexcept -> auto {
                 assert(_f && "packaged task invoked twice");
                 try {
                     auto tmp = invoke_void_to_monostate_result(
                         std::move(*_f), std::forward<decltype(args)>(args)...);
-                    std::move(promise).set_value(std::move(tmp)); // noexcept
+                    std::forward<decltype(promise)>(promise).set_value(std::move(tmp)); // noexcept
                 } catch (...) {
-                    std::move(promise).set_exception(std::current_exception());
+                    std::forward<decltype(promise)>(promise).set_exception(
+                        std::current_exception());
                 }
                 _f.reset();
             });
@@ -1415,7 +1481,7 @@ struct when_shared {
     /// - Complexity: linear in the number of inputs.
     void dispatch(packaged_task<> ready) {
         if (ready.canceled()) return;
-        for_each_when_input(_inputs, [&](auto& input, std::size_t index) {
+        for_each_when_input(_inputs, [&](auto& input, std::size_t index) -> auto {
             if (_exception || (Any && index != _index)) input.reset();
         });
         _executor(std::move(ready));
@@ -1465,10 +1531,11 @@ struct when_shared {
 /// - Complexity: linear in the number of inputs.
 template <class P>
 void attach_when_inputs(const std::shared_ptr<P>& shared) {
-    for_each_when_input(shared->_inputs, [&](auto& input, std::size_t index) {
-        input.on_completion([weak = std::weak_ptr<P>(shared), source = &input, index]() noexcept {
-            if (auto p = weak.lock()) p->done(*source, index);
-        });
+    for_each_when_input(shared->_inputs, [&](auto& input, std::size_t index) -> auto {
+        input.on_completion(
+            [weak = std::weak_ptr<P>(shared), source = &input, index]() noexcept -> auto {
+                if (auto p = weak.lock()) p->done(*source, index);
+            });
     });
     shared->finish_registration();
 }
@@ -1480,7 +1547,7 @@ template <class F, class... Ts>
 auto apply_when_all_args(F& f, std::tuple<future<Ts>...>& inputs) {
     using args_t = optional_placeholder_tuple<Ts...>;
     args_t args;
-    for_each_when_input(inputs, [&](auto& input, auto index) {
+    for_each_when_input(inputs, [&](auto& input, auto index) -> auto {
         assign_ready_future<std::decay_t<decltype(input)>>::assign(
             std::get<decltype(index)::value>(args), std::move(input));
     });
@@ -1497,7 +1564,7 @@ auto apply_when_any_arg(F& f, P& shared) {
         return f(shared->_index);
     } else {
         std::optional<T> arg;
-        for_each_when_input(shared->_inputs, [&](auto& input, std::size_t index) {
+        for_each_when_input(shared->_inputs, [&](auto& input, std::size_t index) -> auto {
             if (index == shared->_index) arg.emplace(std::move(input).get_ready());
         });
         return f(std::move(*arg), shared->_index);
@@ -1528,7 +1595,7 @@ auto when_all(const E& executor, F f, future<Ts>... args) {
     using inputs_t = std::tuple<future<Ts>...>;
     auto shared = std::make_shared<detail::when_shared<inputs_t, false>>(
         inputs_t{std::move(args)...}, executor, sizeof...(Ts));
-    auto p = package<result_t()>(executor, [_f = std::move(f), _p = shared]() mutable {
+    auto p = package<result_t()>(executor, [_f = std::move(f), _p = shared]() mutable -> auto {
         if (_p->_exception) std::rethrow_exception(_p->_exception);
         return detail::apply_when_all_args(_f, _p->_inputs);
     });
@@ -1553,7 +1620,7 @@ struct make_when_any {
         using inputs_t = std::tuple<future<T>, future<Ts>...>;
         auto shared = std::make_shared<detail::when_shared<inputs_t, true>>(
             inputs_t{std::move(arg), std::move(args)...}, executor, sizeof...(Ts) + 1);
-        auto p = package<result_t()>(executor, [_f = std::move(f), _p = shared]() mutable {
+        auto p = package<result_t()>(executor, [_f = std::move(f), _p = shared]() mutable -> auto {
             if (_p->_exception) std::rethrow_exception(_p->_exception);
             return detail::apply_when_any_arg<T>(_f, _p);
         });
@@ -1579,10 +1646,11 @@ struct make_when_any<void> {
         using inputs_t = std::tuple<future<Ts>...>;
         auto shared = std::make_shared<detail::when_shared<inputs_t, true>>(
             inputs_t{std::move(args)...}, executor, sizeof...(Ts));
-        auto p = package<result_t()>(executor, [_f = std::forward<F>(f), _p = shared]() mutable {
-            if (_p->_exception) std::rethrow_exception(_p->_exception);
-            return detail::apply_when_any_arg<void>(_f, _p);
-        });
+        auto p =
+            package<result_t()>(executor, [_f = std::forward<F>(f), _p = shared]() mutable -> auto {
+                if (_p->_exception) std::rethrow_exception(_p->_exception);
+                return detail::apply_when_any_arg<void>(_f, _p);
+            });
         shared->_f = std::move(p.first);
 
         detail::attach_when_inputs(shared);
@@ -1622,7 +1690,7 @@ namespace detail {
 /// - Precondition: `[first, last)` is a nonempty multipass range of valid futures.
 /// - Complexity: linear time and storage in the number of inputs, excluding user operations.
 template <bool Any, class R, class E, class F, class I>
-auto create_range_of_futures(const E& executor, F&& f, I first, I last) {
+auto create_range_of_futures(const E& executor, F&& f, const I& first, const I& last) {
     using future_t = typename std::iterator_traits<I>::value_type;
     using value_t = typename future_t::result_type;
     std::vector<future_t> inputs;
@@ -1630,8 +1698,10 @@ auto create_range_of_futures(const E& executor, F&& f, I first, I last) {
     std::transform(first, last, std::back_inserter(inputs), [](auto&& input) -> future_t {
         if constexpr (std::is_copy_constructible_v<future_t>)
             return std::forward<decltype(input)>(input);
-        else
-            return std::move(input);
+        else {
+            // Move-only futures are consumed even through lvalue iterators.
+            return std::move(input); // NOLINT(bugprone-move-forwarding-reference)
+        }
     });
     auto count = inputs.size();
     auto shared =
@@ -1650,7 +1720,7 @@ auto create_range_of_futures(const E& executor, F&& f, I first, I last) {
                 std::vector<value_t> values;
                 values.reserve(_p->_inputs.size());
                 std::transform(_p->_inputs.begin(), _p->_inputs.end(), std::back_inserter(values),
-                               [](auto& input) { return std::move(input).get_ready(); });
+                               [](auto& input) -> auto { return std::move(input).get_ready(); });
                 return _f(std::move(values));
             }
         }
@@ -1681,7 +1751,7 @@ auto create_range_of_futures(const E& executor, F&& f, I first, I last) {
 /// `when_all(executor, [](std::vector<int> values) { return values; }, std::pair{first, last})`
 /// collects an iterator range of integer futures.
 template <class E, class F, class I>
-auto when_all(const E& executor, F f, std::pair<I, I> range) {
+auto when_all(const E& executor, F f, const std::pair<I, I>& range) {
     using param_t = typename std::iterator_traits<I>::value_type::result_type;
     using result_t = typename detail::result_of_when_all_t<F, param_t>::result_type;
     if (range.first == range.second) {
@@ -1828,6 +1898,9 @@ STLAB_VERSION_NAMESPACE_END()
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -1876,9 +1949,9 @@ using await_result_storage_t = void_to_monostate_t<await_result_t<A>>;
 // the proxy owns itself and self-destroys at final_suspend (suspend_never).
 struct proxy_fire_and_forget {
     struct promise_type {
-        proxy_fire_and_forget get_return_object() { return {}; }
-        std::suspend_never initial_suspend() { return {}; }
-        std::suspend_never final_suspend() noexcept { return {}; }
+        auto get_return_object() -> proxy_fire_and_forget { return {}; }
+        auto initial_suspend() -> std::suspend_never { return {}; }
+        auto final_suspend() noexcept -> std::suspend_never { return {}; }
         void return_void() {}
         void unhandled_exception() { std::terminate(); }
     };
@@ -1890,11 +1963,11 @@ struct proxy_fire_and_forget {
 /// so operator co_await() is not invoked twice on the same awaitable. Owns the executor across
 /// suspension.
 template <class A, class Inner, class E, class F>
-proxy_fire_and_forget resume_on_proxy_coro(E executor,
-                                           F resume_cb,
-                                           Inner inner,
-                                           std::optional<await_result_storage_t<A>>* result_ptr,
-                                           std::exception_ptr* exception_ptr) {
+auto resume_on_proxy_coro(E executor,
+                          F resume_cb,
+                          Inner inner,
+                          std::optional<await_result_storage_t<A>>* result_ptr,
+                          std::exception_ptr* exception_ptr) -> proxy_fire_and_forget {
     try {
         if constexpr (std::is_void_v<await_result_t<A>>) {
             co_await std::move(inner);
@@ -1911,13 +1984,12 @@ proxy_fire_and_forget resume_on_proxy_coro(E executor,
 /// Controlled-path proxy coroutine: owns the executor across suspension and writes to awaiter
 /// storage only while weak_state is alive.
 template <class A, class Inner, class E, class F, class WeakPtr>
-proxy_fire_and_forget resume_on_proxy_coro_controlled(
-    E executor,
-    F resume_cb,
-    Inner inner,
-    WeakPtr weak,
-    std::optional<await_result_storage_t<A>>* result_ptr,
-    std::exception_ptr* exception_ptr) {
+auto resume_on_proxy_coro_controlled(E executor,
+                                     F resume_cb,
+                                     Inner inner,
+                                     WeakPtr weak,
+                                     std::optional<await_result_storage_t<A>>* result_ptr,
+                                     std::exception_ptr* exception_ptr) -> proxy_fire_and_forget {
     // proceed with co_await; if weak_state is destroyed during suspension, the proxy is
     // responsible for not writing to awaiter storage and not invoking the resume callback.
     bool was_alive = false;
@@ -1949,7 +2021,7 @@ proxy_fire_and_forget resume_on_proxy_coro_controlled(
 
 template <class... Args>
 struct final_awaiter {
-    bool await_ready() noexcept { return false; }
+    auto await_ready() noexcept -> bool { return false; }
     void await_resume() noexcept {}
     void await_suspend(std::coroutine_handle<> h) noexcept { h.destroy(); }
 };
@@ -1961,12 +2033,12 @@ struct resume_on_awaiter {
     E _executor;
     future<R> _input;
 
-    bool await_ready() const noexcept { return false; }
+    [[nodiscard]] auto await_ready() const noexcept -> bool { return false; }
 
     auto await_resume() { return std::move(_input).get_ready(); }
 
     void await_suspend(std::coroutine_handle<> ch) {
-        _input.on_completion(std::move(_executor), [ch]() noexcept { ch.resume(); });
+        _input.on_completion(std::move(_executor), [ch]() noexcept -> auto { ch.resume(); });
     }
 };
 
@@ -1983,7 +2055,7 @@ struct resume_on_awaiter_with_control {
     future<R> _input;
     WeakPtr _weak;
 
-    bool await_ready() const noexcept {
+    [[nodiscard]] auto await_ready() const noexcept -> bool {
         if constexpr (AllowSkipSuspend) {
             return _input.is_ready();
         } else {
@@ -1994,7 +2066,7 @@ struct resume_on_awaiter_with_control {
     void await_suspend(std::coroutine_handle<> ch) {
         assert(_weak.lock() && "await_suspend: weak_state is gone");
         _weak.lock()->_co_handle = ch.address();
-        _input.on_completion(std::move(_executor), [weak = std::move(_weak)]() noexcept {
+        _input.on_completion(std::move(_executor), [weak = std::move(_weak)]() noexcept -> auto {
             if (auto state = weak.lock())
                 std::coroutine_handle<>::from_address(state->_co_handle).resume();
         });
@@ -2007,10 +2079,10 @@ template <class E>
 struct resume_on_executor_awaiter {
     E _executor;
 
-    bool await_ready() const noexcept { return false; }
+    [[nodiscard]] auto await_ready() const noexcept -> bool { return false; }
     void await_resume() noexcept {}
     void await_suspend(std::coroutine_handle<> ch) {
-        std::move(_executor)([ch]() noexcept { ch.resume(); });
+        std::move(_executor)([ch]() noexcept -> auto { ch.resume(); });
     }
 };
 
@@ -2021,12 +2093,12 @@ struct resume_on_executor_awaiter_with_control {
     E _executor;
     WeakPtr _weak;
 
-    [[nodiscard]] bool await_ready() const noexcept { return false; }
+    [[nodiscard]] auto await_ready() const noexcept -> bool { return false; }
     void await_resume() noexcept {}
     void await_suspend(std::coroutine_handle<> ch) {
         assert(_weak.lock() && "await_suspend: weak_state is gone");
         _weak.lock()->_co_handle = ch.address();
-        std::move(_executor)([weak = std::move(_weak)]() noexcept {
+        std::move(_executor)([weak = std::move(_weak)]() noexcept -> auto {
             if (auto state = weak.lock())
                 std::coroutine_handle<>::from_address(state->_co_handle).resume();
         });
@@ -2042,9 +2114,9 @@ struct resume_on_any_awaiter {
     std::optional<await_result_storage_t<A>> _result;
     std::exception_ptr _exception;
 
-    bool await_ready() const noexcept { return false; }
+    [[nodiscard]] auto await_ready() const noexcept -> bool { return false; }
 
-    await_result_t<A> await_resume() {
+    auto await_resume() -> await_result_t<A> {
         if (_exception) std::rethrow_exception(_exception);
         if constexpr (std::is_void_v<await_result_t<A>>) {
             return;
@@ -2066,12 +2138,12 @@ struct resume_on_any_awaiter {
             } catch (...) {
                 _exception = std::current_exception();
             }
-            std::move(_executor)([ch]() noexcept { ch.resume(); });
+            std::move(_executor)([ch]() noexcept -> auto { ch.resume(); });
             return;
         }
         resume_on_proxy_coro<std::decay_t<A>>(
-            std::move(_executor), [ch]() noexcept { ch.resume(); }, std::move(inner), &_result,
-            &_exception);
+            std::move(_executor), [ch]() noexcept -> auto { ch.resume(); }, std::move(inner),
+            &_result, &_exception);
     }
 };
 
@@ -2086,9 +2158,9 @@ struct resume_on_any_awaiter_with_control {
     std::optional<await_result_storage_t<A>> _result;
     std::exception_ptr _exception;
 
-    bool await_ready() const noexcept { return false; }
+    [[nodiscard]] auto await_ready() const noexcept -> bool { return false; }
 
-    await_result_t<A> await_resume() {
+    auto await_resume() -> await_result_t<A> {
         if (_exception) std::rethrow_exception(_exception);
         if constexpr (std::is_void_v<await_result_t<A>>) {
             return;
@@ -2112,7 +2184,7 @@ struct resume_on_any_awaiter_with_control {
             } catch (...) {
                 _exception = std::current_exception();
             }
-            std::move(_executor)([weak = _weak]() noexcept {
+            std::move(_executor)([weak = _weak]() noexcept -> auto {
                 if (auto state = weak.lock())
                     std::coroutine_handle<>::from_address(state->_co_handle).resume();
             });
@@ -2120,7 +2192,7 @@ struct resume_on_any_awaiter_with_control {
         }
         resume_on_proxy_coro_controlled<std::decay_t<A>>(
             std::move(_executor),
-            [weak = _weak]() noexcept {
+            [weak = _weak]() noexcept -> auto {
                 if (auto state = weak.lock())
                     std::coroutine_handle<>::from_address(state->_co_handle).resume();
             },
@@ -2148,7 +2220,7 @@ template <class WeakPtr>
 struct cancelable_unique_checkpoint_awaiter {
     WeakPtr _weak;
 
-    [[nodiscard]] bool await_ready() const noexcept { return !_weak.expired(); }
+    [[nodiscard]] auto await_ready() const noexcept -> bool { return !_weak.expired(); }
     void await_resume() noexcept {}
     void await_suspend(std::coroutine_handle<> ch) { ch.destroy(); }
 };
@@ -2181,9 +2253,11 @@ auto resume_on(E&& executor) -> detail::resume_on_executor_awaiter<std::decay_t<
 /// Same semantics as `co_await resume_on(immediate_executor, awaitable)` inside a coroutine
 /// returning `stlab::future`, but only valid there (cancellation via `weak_state`; invalid outside
 /// stlab future coroutines—see `cancelable_requires_stlab_future_coroutine`).
-template <class A, std::enable_if_t<!detail::is_future_v<std::decay_t<A>>, int> = 0>
+template <class A>
 auto cancelable(A&& awaitable)
-    -> detail::cancelable_requires_stlab_future_coroutine<std::decay_t<A>> {
+    -> detail::cancelable_requires_stlab_future_coroutine<std::decay_t<A>>
+    requires(!detail::is_future_v<std::decay_t<A>>)
+{
     return {std::forward<A>(awaitable)};
 }
 
@@ -2230,12 +2304,14 @@ STLAB_VERSION_NAMESPACE_END()
  *  @{
  */
 
+// The standard permits coroutine_traits specialization for a program-defined return type.
 template <class T, class... Args>
-struct std::coroutine_traits<stlab::future<T>, Args...> { // NOLINT(cert-dcl58-cpp)
+// NOLINTNEXTLINE(cert-dcl58-cpp,bugprone-std-namespace-modification)
+struct std::coroutine_traits<stlab::future<T>, Args...> {
     struct promise_type {
         stlab::packaged_task<std::variant<T, std::exception_ptr>> _promise;
 
-        stlab::future<T> get_return_object() {
+        auto get_return_object() -> stlab::future<T> {
             auto [pro, fut] = stlab::package<T(std::variant<T, std::exception_ptr>)>(
                 stlab::immediate_executor,
                 [](std::variant<T, std::exception_ptr>&& v) mutable -> T {
@@ -2297,8 +2373,10 @@ struct std::coroutine_traits<stlab::future<T>, Args...> { // NOLINT(cert-dcl58-c
             return stlab::detail::cancelable_unique_checkpoint_awaiter<
                 decltype(stlab::detail::weak_state(_promise))>{stlab::detail::weak_state(_promise)};
         }
-        template <class A, std::enable_if_t<!std::is_void_v<A>, int> = 0>
-        auto await_transform(stlab::detail::cancelable_requires_stlab_future_coroutine<A> c) {
+        template <class A>
+        auto await_transform(stlab::detail::cancelable_requires_stlab_future_coroutine<A> c)
+            requires(!std::is_void_v<A>)
+        {
             return stlab::detail::resume_on_any_awaiter_with_control<
                 decltype(stlab::immediate_executor), A,
                 decltype(stlab::detail::weak_state(_promise))>{stlab::immediate_executor,
@@ -2308,7 +2386,7 @@ struct std::coroutine_traits<stlab::future<T>, Args...> { // NOLINT(cert-dcl58-c
                                                                {}};
         }
         template <class U>
-        U&& await_transform(U&& u) {
+        auto await_transform(U&& u) -> U&& {
             if (auto state = stlab::detail::weak_state(_promise).lock())
                 state->_co_handle = nullptr;
             return std::forward<U>(u);
@@ -2321,9 +2399,9 @@ struct std::coroutine_traits<stlab::future<void>, Args...> {
     struct promise_type {
         stlab::packaged_task<std::exception_ptr> _promise;
 
-        stlab::future<void> get_return_object() {
+        auto get_return_object() -> stlab::future<void> {
             auto [pro, fut] = stlab::package<void(std::exception_ptr)>(
-                stlab::immediate_executor, [](const std::exception_ptr& ep) mutable {
+                stlab::immediate_executor, [](const std::exception_ptr& ep) mutable -> auto {
                     if (ep) std::rethrow_exception(ep);
                 });
             _promise = std::move(pro);
@@ -2371,8 +2449,10 @@ struct std::coroutine_traits<stlab::future<void>, Args...> {
             return stlab::detail::cancelable_unique_checkpoint_awaiter<
                 decltype(stlab::detail::weak_state(_promise))>{stlab::detail::weak_state(_promise)};
         }
-        template <class A, std::enable_if_t<!std::is_void_v<A>, int> = 0>
-        auto await_transform(stlab::detail::cancelable_requires_stlab_future_coroutine<A> c) {
+        template <class A>
+        auto await_transform(stlab::detail::cancelable_requires_stlab_future_coroutine<A> c)
+            requires(!std::is_void_v<A>)
+        {
             return stlab::detail::resume_on_any_awaiter_with_control<
                 decltype(stlab::immediate_executor), A,
                 decltype(stlab::detail::weak_state(_promise))>{stlab::immediate_executor,
@@ -2382,7 +2462,7 @@ struct std::coroutine_traits<stlab::future<void>, Args...> {
                                                                {}};
         }
         template <class U>
-        U&& await_transform(U&& u) {
+        auto await_transform(U&& u) -> U&& {
             if (auto state = stlab::detail::weak_state(_promise).lock())
                 state->_co_handle = nullptr;
             return std::forward<U>(u);

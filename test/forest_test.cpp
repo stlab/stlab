@@ -11,9 +11,7 @@
 
 // stlab
 #include <stlab/algorithm/reverse.hpp>
-#include <stlab/concurrency/future.hpp>
 #include <stlab/forest.hpp>
-#include <stlab/forest/config.hpp>
 #include <stlab/forest_algorithms.hpp>
 #include <stlab/utility.hpp>
 #include <string>
@@ -279,7 +277,7 @@ TEST_CASE("reverse_traversal") {
 
 template <typename Forest, typename T>
 auto find_node(Forest& f, const T& x) {
-    return std::find_if(f.begin(), f.end(), [&](const auto& v) { return v == x; });
+    return std::find_if(f.begin(), f.end(), [&](const auto& v) -> auto { return v == x; });
 }
 
 /**************************************************************************************************/
@@ -462,7 +460,7 @@ TEST_CASE("test_transcribe_forest") {
     auto f1{big_test_forest()};
     stlab::forest<std::size_t> f2;
 
-    forests::transcribe(f1, forests::transcriber(f2), [](const std::string& x) {
+    forests::transcribe(f1, forests::transcriber(f2), [](const std::string& x) -> auto {
         assert(!x.empty());
         return static_cast<std::size_t>(x.front());
     });

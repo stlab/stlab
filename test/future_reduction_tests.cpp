@@ -16,6 +16,6 @@ using namespace stlab;
 
 TEST_CASE("void_void_reduction") {
     auto f = make_ready_future(immediate_executor) |
-             [] { return make_ready_future(immediate_executor); };
+             []() -> auto { return make_ready_future(immediate_executor); };
     REQUIRE(!f.exception());
 }

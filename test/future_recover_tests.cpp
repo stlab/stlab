@@ -28,14 +28,14 @@ using namespace stlab;
 using namespace future_test_helper;
 
 namespace {
-int get_c0() { return custom_scheduler<0>::usage_counter(); }
-int get_c1() { return custom_scheduler<1>::usage_counter(); }
+auto get_c0() -> int { return custom_scheduler<0>::usage_counter(); }
+auto get_c1() -> int { return custom_scheduler<1>::usage_counter(); }
 } // namespace
 
 TEST_CASE_TEMPLATE("future_recover_retains_rvalue_executor_until_scheduling", T, int, move_only) {
-    auto [promise, input] = package<T()>(immediate_executor, [] { return T{42}; });
+    auto [promise, input] = package<T()>(immediate_executor, []() -> auto { return T{42}; });
     int calls = 0;
-    executor_t executor = [&](task<void() noexcept> f) {
+    executor_t executor = [&](task<void() noexcept> f) -> auto {
         ++calls;
         std::move(f)();
     };
@@ -47,7 +47,7 @@ TEST_CASE_TEMPLATE("future_recover_retains_rvalue_executor_until_scheduling", T,
     }
     SUBCASE("not yet ready") {}
 
-    auto result = std::move(input).recover(std::move(executor), [](future<T> value) {
+    auto result = std::move(input).recover(std::move(executor), [](future<T> value) -> auto {
         auto extracted = std::move(value).get_ready();
         if constexpr (std::is_same_v<T, int>) {
             return extracted;
@@ -85,7 +85,7 @@ TEST_CASE_FIXTURE(test_fixture<void>,
         sut = async(make_executor<0>(), [&_error = error]() -> void {
                   _error = true;
                   throw test_exception("failure");
-              }).recover([](future<void> failedFuture) {
+              }).recover([](future<void> failedFuture) -> auto {
             if (failedFuture.exception()) {
                 check_failure<test_exception>(failedFuture, "failure");
             }
@@ -98,16 +98,14 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         custom_scheduler<0>::reset();
         auto error = false;
-        sut = (async(make_executor<0>(),
-                     [&_error = error]() -> void {
-                         _error = true;
-                         throw test_exception("failure");
-                     }) ^
-               [](future<void> failedFuture) {
-                   if (failedFuture.exception()) {
-                       check_failure<test_exception>(failedFuture, "failure");
-                   }
-               });
+        sut = (async(make_executor<0>(), [&_error = error]() -> void {
+                   _error = true;
+                   throw test_exception("failure");
+               }) ^ [](future<void> failedFuture) -> auto {
+            if (failedFuture.exception()) {
+                check_failure<test_exception>(failedFuture, "failure");
+            }
+        });
         wait_until_future_completed(std::move(sut));
 
         REQUIRE(error);
@@ -122,15 +120,16 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         custom_scheduler<0>::reset();
         auto error = false;
-        auto interim = async(make_executor<0>(), [&_error = error] {
+        auto interim = async(make_executor<0>(), [&_error = error]() -> auto {
             _error = true;
             throw test_exception("failure");
         });
 
         wait_until_future_fails<test_exception>(copy(interim));
 
-        sut = interim.recover(
-            [](auto failedFuture) { check_failure<test_exception>(failedFuture, "failure"); });
+        sut = interim.recover([](auto failedFuture) -> auto {
+            check_failure<test_exception>(failedFuture, "failure");
+        });
 
         wait_until_future_completed(std::move(sut));
 
@@ -140,15 +139,16 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         custom_scheduler<0>::reset();
         auto error = false;
-        auto interim = async(make_executor<0>(), [&_error = error] {
+        auto interim = async(make_executor<0>(), [&_error = error]() -> auto {
             _error = true;
             throw test_exception("failure");
         });
 
         wait_until_future_fails<test_exception>(copy(interim));
 
-        sut = interim ^
-              [](auto failedFuture) { check_failure<test_exception>(failedFuture, "failure"); };
+        sut = interim ^ [](auto failedFuture) -> auto {
+            check_failure<test_exception>(failedFuture, "failure");
+        };
 
         wait_until_future_completed(std::move(sut));
 
@@ -163,10 +163,10 @@ TEST_CASE_FIXTURE(
     {
         auto error = false;
 
-        sut = async(make_executor<0>(), [&_error = error] {
+        sut = async(make_executor<0>(), [&_error = error]() -> auto {
                   _error = true;
                   throw test_exception("failure");
-              }).recover(make_executor<1>(), [](auto failedFuture) {
+              }).recover(make_executor<1>(), [](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
         });
 
@@ -184,12 +184,13 @@ TEST_CASE_FIXTURE(
         auto error = false;
 
         sut = async(make_executor<0>(),
-                    [&_error = error] {
+                    [&_error = error]() -> auto {
                         _error = true;
                         throw test_exception("failure");
                     }) ^
-              (executor{make_executor<1>()} &
-               [](auto failedFuture) { check_failure<test_exception>(failedFuture, "failure"); });
+              (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
+                  check_failure<test_exception>(failedFuture, "failure");
+              });
 
         wait_until_future_completed(std::move(sut));
 
@@ -204,14 +205,14 @@ TEST_CASE_FIXTURE(
     "future_recover_failure_before_recover_initialized_with_custom_scheduler_on_lvalue") {
     {
         auto error = false;
-        auto interim = async(make_executor<0>(), [&_error = error] {
+        auto interim = async(make_executor<0>(), [&_error = error]() -> auto {
             _error = true;
             throw test_exception("failure");
         });
 
         wait_until_future_fails<test_exception>(copy(interim));
 
-        sut = interim.recover(make_executor<1>(), [](auto failedFuture) {
+        sut = interim.recover(make_executor<1>(), [](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
         });
 
@@ -227,14 +228,14 @@ TEST_CASE_FIXTURE(
 
     {
         auto error = false;
-        auto interim = async(make_executor<0>(), [&_error = error] {
+        auto interim = async(make_executor<0>(), [&_error = error]() -> auto {
             _error = true;
             throw test_exception("failure");
         });
 
         wait_until_future_fails<test_exception>(copy(interim));
 
-        sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) {
+        sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                   check_failure<test_exception>(failedFuture, "failure");
               });
 
@@ -257,11 +258,11 @@ TEST_CASE_FIXTURE(test_fixture<void>,
 
         {
             lock_t const hold(block);
-            sut = async(make_executor<0>(), [&_error = error, &_block = block] {
+            sut = async(make_executor<0>(), [&_error = error, &_block = block]() -> auto {
                       lock_t const lock(_block);
                       _error = true;
                       throw test_exception("failure");
-                  }).recover([](auto failedFuture) {
+                  }).recover([](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
             });
         }
@@ -274,15 +275,16 @@ TEST_CASE_FIXTURE(test_fixture<void>,
     {
         custom_scheduler<0>::reset();
         auto error = false;
-        auto interim = async(make_executor<0>(), [&_error = error] {
+        auto interim = async(make_executor<0>(), [&_error = error]() -> auto {
             _error = true;
             throw test_exception("failure");
         });
 
         wait_until_future_fails<test_exception>(copy(interim));
 
-        sut = interim ^
-              [](auto failedFuture) { check_failure<test_exception>(failedFuture, "failure"); };
+        sut = interim ^ [](auto failedFuture) -> auto {
+            check_failure<test_exception>(failedFuture, "failure");
+        };
 
         wait_until_future_completed(std::move(sut));
 
@@ -302,14 +304,15 @@ TEST_CASE_FIXTURE(test_fixture<void>,
 
         {
             lock_t const hold(block);
-            auto interim = async(make_executor<0>(), [&_error = error, &_block = block] {
+            auto interim = async(make_executor<0>(), [&_error = error, &_block = block]() -> auto {
                 lock_t const lock(_block);
                 _error = true;
                 throw test_exception("failure");
             });
 
-            sut = interim.recover(
-                [](auto failedFuture) { check_failure<test_exception>(failedFuture, "failure"); });
+            sut = interim.recover([](auto failedFuture) -> auto {
+                check_failure<test_exception>(failedFuture, "failure");
+            });
         }
 
         wait_until_future_completed(std::move(sut));
@@ -324,14 +327,15 @@ TEST_CASE_FIXTURE(test_fixture<void>,
 
         {
             lock_t const hold(block);
-            auto interim = async(make_executor<0>(), [&_error = error, &_block = block] {
+            auto interim = async(make_executor<0>(), [&_error = error, &_block = block]() -> auto {
                 lock_t const lock(_block);
                 _error = true;
                 throw test_exception("failure");
             });
 
-            sut = interim ^
-                  [](auto failedFuture) { check_failure<test_exception>(failedFuture, "failure"); };
+            sut = interim ^ [](auto failedFuture) -> auto {
+                check_failure<test_exception>(failedFuture, "failure");
+            };
         }
 
         wait_until_future_completed(std::move(sut));
@@ -350,11 +354,11 @@ TEST_CASE_FIXTURE(
 
         {
             lock_t const hold(block);
-            sut = async(make_executor<0>(), [&_error = error, &_block = block] {
+            sut = async(make_executor<0>(), [&_error = error, &_block = block]() -> auto {
                       lock_t const lock(_block);
                       _error = true;
                       throw test_exception("failure");
-                  }).recover(make_executor<1>(), [](auto failedFuture) {
+                  }).recover(make_executor<1>(), [](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
             });
         }
@@ -376,12 +380,12 @@ TEST_CASE_FIXTURE(
         {
             lock_t const hold(block);
             sut = async(make_executor<0>(),
-                        [&_error = error, &_block = block] {
+                        [&_error = error, &_block = block]() -> auto {
                             lock_t const lock(_block);
                             _error = true;
                             throw test_exception("failure");
                         }) ^
-                  (executor{make_executor<1>()} & [](auto failedFuture) {
+                  (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                       check_failure<test_exception>(failedFuture, "failure");
                   });
         }
@@ -403,13 +407,13 @@ TEST_CASE_FIXTURE(
 
         {
             lock_t const hold(block);
-            auto interim = async(make_executor<0>(), [&_error = error, &_block = block] {
+            auto interim = async(make_executor<0>(), [&_error = error, &_block = block]() -> auto {
                 lock_t const lock(_block);
                 _error = true;
                 throw test_exception("failure");
             });
 
-            sut = interim.recover(make_executor<1>(), [](auto failedFuture) {
+            sut = interim.recover(make_executor<1>(), [](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
             });
         }
@@ -430,13 +434,13 @@ TEST_CASE_FIXTURE(
 
         {
             lock_t const hold(block);
-            auto interim = async(make_executor<0>(), [&_error = error, &_block = block] {
+            auto interim = async(make_executor<0>(), [&_error = error, &_block = block]() -> auto {
                 lock_t const lock(_block);
                 _error = true;
                 throw test_exception("failure");
             });
 
-            sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) {
+            sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                       check_failure<test_exception>(failedFuture, "failure");
                   });
         }
@@ -456,17 +460,17 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_recover_failure_during_when_all_on
         custom_scheduler<0>::reset();
         int result{0};
         auto f1 = async(make_executor<0>(), []() -> int { throw test_exception("failure"); });
-        auto f2 = async(make_executor<1>(), [] { return 42; });
+        auto f2 = async(make_executor<1>(), []() -> auto { return 42; });
 
         sut = when_all(
-                  make_executor<0>(), [](int x, int y) { return x + y; }, f1, f2)
-                  .recover([](const auto& error) {
+                  make_executor<0>(), [](int x, int y) -> auto { return x + y; }, f1, f2)
+                  .recover([](const auto& error) -> auto {
                       if (error.exception()) {
                           return 815;
                       }
                       return 0;
                   })
-                  .then([&](int x) { result = x; });
+                  .then([&](int x) -> auto { result = x; });
 
         wait_until_future_completed(std::move(sut));
         REQUIRE(result == 815);
@@ -475,17 +479,17 @@ TEST_CASE_FIXTURE(test_fixture<void>, "future_recover_failure_during_when_all_on
         custom_scheduler<0>::reset();
         int result{0};
         auto f1 = async(make_executor<0>(), []() -> int { throw test_exception("failure"); });
-        auto f2 = async(make_executor<1>(), [] { return 42; });
+        auto f2 = async(make_executor<1>(), []() -> auto { return 42; });
 
         sut = (when_all(
-                   make_executor<0>(), [](int x, int y) { return x + y; }, f1, f2) ^
-               [](const auto& error) {
-                   if (error.exception()) {
-                       return 815;
-                   }
-                   return 0;
-               }) |
-              [&](int x) { result = x; };
+                   make_executor<0>(), [](int x, int y) -> auto { return x + y; }, f1, f2) ^
+                   [](const auto& error) -> auto {
+                  if (error.exception()) {
+                      return 815;
+                  }
+                  return 0;
+              }) |
+              [&](int x) -> auto { result = x; };
 
         wait_until_future_completed(std::move(sut));
         REQUIRE(result == 815);
@@ -508,7 +512,7 @@ TEST_CASE_FIXTURE(
         sut = async(make_executor<0>(), [&_error = error]() -> int {
                   _error = true;
                   throw test_exception("failure");
-              }).recover([](auto failedFuture) {
+              }).recover([](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
             return 42;
         });
@@ -527,10 +531,10 @@ TEST_CASE_FIXTURE(
                         _error = true;
                         throw test_exception("failure");
                     }) ^
-              [](auto failedFuture) {
-                  check_failure<test_exception>(failedFuture, "failure");
-                  return 42;
-              };
+              [](auto failedFuture) -> auto {
+            check_failure<test_exception>(failedFuture, "failure");
+            return 42;
+        };
 
         auto result = await(std::move(sut));
 
@@ -552,7 +556,7 @@ TEST_CASE_FIXTURE(
             throw test_exception("failure");
         });
 
-        sut = interim.recover([](auto failedFuture) {
+        sut = interim.recover([](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
             return 42;
         });
@@ -570,7 +574,7 @@ TEST_CASE_FIXTURE(
             throw test_exception("failure");
         });
 
-        sut = interim ^ [](auto failedFuture) {
+        sut = interim ^ [](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
             return 42;
         };
@@ -598,7 +602,7 @@ TEST_CASE_FIXTURE(test_fixture<int>,
                       lock_t const lock(_block);
                       _error = true;
                       throw test_exception("failure");
-                  }).recover([](auto failedFuture) {
+                  }).recover([](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
                 return 42;
             });
@@ -623,10 +627,10 @@ TEST_CASE_FIXTURE(test_fixture<int>,
                             _error = true;
                             throw test_exception("failure");
                         }) ^
-                  [](auto failedFuture) {
-                      check_failure<test_exception>(failedFuture, "failure");
-                      return 42;
-                  };
+                  [](auto failedFuture) -> auto {
+                check_failure<test_exception>(failedFuture, "failure");
+                return 42;
+            };
         }
 
         auto result = await(std::move(sut));
@@ -654,7 +658,7 @@ TEST_CASE_FIXTURE(test_fixture<int>,
                 throw test_exception("failure");
             });
 
-            sut = interim.recover([](auto failedFuture) {
+            sut = interim.recover([](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
                 return 42;
             });
@@ -679,7 +683,7 @@ TEST_CASE_FIXTURE(test_fixture<int>,
                 throw test_exception("failure");
             });
 
-            sut = interim ^ [](auto failedFuture) {
+            sut = interim ^ [](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
                 return 42;
             };
@@ -701,7 +705,7 @@ TEST_CASE_FIXTURE(
         sut = async(make_executor<0>(), [&_error = error]() -> int {
                   _error = true;
                   throw test_exception("failure");
-              }).recover(make_executor<1>(), [](auto failedFuture) {
+              }).recover(make_executor<1>(), [](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
             return 42;
         });
@@ -725,7 +729,7 @@ TEST_CASE_FIXTURE(
                         _error = true;
                         throw test_exception("failure");
                     }) ^
-              (executor{make_executor<1>()} & [](auto failedFuture) {
+              (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                   check_failure<test_exception>(failedFuture, "failure");
                   return 42;
               });
@@ -751,7 +755,7 @@ TEST_CASE_FIXTURE(
 
         wait_until_future_fails<test_exception>(copy(interim));
 
-        sut = interim.recover(make_executor<1>(), [](auto failedFuture) {
+        sut = interim.recover(make_executor<1>(), [](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
             return 42;
         });
@@ -776,7 +780,7 @@ TEST_CASE_FIXTURE(
 
         wait_until_future_fails<test_exception>(copy(interim));
 
-        sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) {
+        sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                   check_failure<test_exception>(failedFuture, "failure");
                   return 42;
               });
@@ -804,7 +808,7 @@ TEST_CASE_FIXTURE(
                       lock_t const lock(_block);
                       _error = true;
                       throw test_exception("failure");
-                  }).recover(make_executor<1>(), [](auto failedFuture) {
+                  }).recover(make_executor<1>(), [](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
                 return 42;
             });
@@ -834,7 +838,7 @@ TEST_CASE_FIXTURE(
                             _error = true;
                             throw test_exception("failure");
                         }) ^
-                  (executor{make_executor<1>()} & [](auto failedFuture) {
+                  (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                       check_failure<test_exception>(failedFuture, "failure");
                       return 42;
                   });
@@ -864,7 +868,7 @@ TEST_CASE_FIXTURE(
                 throw test_exception("failure");
             });
 
-            sut = interim.recover(make_executor<1>(), [](auto failedFuture) {
+            sut = interim.recover(make_executor<1>(), [](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
                 return 42;
             });
@@ -893,7 +897,7 @@ TEST_CASE_FIXTURE(
                 throw test_exception("failure");
             });
 
-            sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) {
+            sut = interim ^ (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                       check_failure<test_exception>(failedFuture, "failure");
                       return 42;
                   });
@@ -913,9 +917,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_recover_int_with_broken_promise") {
 
     {
         auto check{false};
-        sut = [&check]() {
-            auto p{package<int(int)>(immediate_executor, [](int x) { return x; })};
-            return p.second.recover([&check](const auto& f) {
+        sut = [&check]() -> auto {
+            auto p{package<int(int)>(immediate_executor, [](int x) -> auto { return x; })};
+            return p.second.recover([&check](const auto& f) -> auto {
                 check = true;
                 try {
                     return *f.get_try();
@@ -930,9 +934,9 @@ TEST_CASE_FIXTURE(test_fixture<int>, "future_recover_int_with_broken_promise") {
     }
     {
         auto check{false};
-        sut = [&check]() {
-            auto p{package<int(int)>(immediate_executor, [](int x) { return x; })};
-            return p.second ^ [&check](const auto& f) {
+        sut = [&check]() -> auto {
+            auto p{package<int(int)>(immediate_executor, [](int x) -> auto { return x; })};
+            return p.second ^ [&check](const auto& f) -> auto {
                 check = true;
                 try {
                     return *f.get_try();
@@ -961,7 +965,7 @@ TEST_CASE_FIXTURE(
         sut = async(make_executor<0>(), [&_error = error]() -> move_only {
                   _error = true;
                   throw test_exception("failure");
-              }).recover([](auto failedFuture) {
+              }).recover([](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
             return move_only(42);
         });
@@ -980,10 +984,10 @@ TEST_CASE_FIXTURE(
                         _error = true;
                         throw test_exception("failure");
                     }) ^
-              [](auto failedFuture) {
-                  check_failure<test_exception>(failedFuture, "failure");
-                  return move_only(42);
-              };
+              [](auto failedFuture) -> auto {
+            check_failure<test_exception>(failedFuture, "failure");
+            return move_only(42);
+        };
 
         auto result = await(std::move(sut));
 
@@ -1007,7 +1011,7 @@ TEST_CASE_FIXTURE(test_fixture<move_only>,
                       lock_t const lock(_block);
                       _error = true;
                       throw test_exception("failure");
-                  }).recover([](auto failedFuture) {
+                  }).recover([](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
                 return move_only(42);
             });
@@ -1031,10 +1035,10 @@ TEST_CASE_FIXTURE(test_fixture<move_only>,
                             _error = true;
                             throw test_exception("failure");
                         }) ^
-                  [](auto failedFuture) {
-                      check_failure<test_exception>(failedFuture, "failure");
-                      return move_only(42);
-                  };
+                  [](auto failedFuture) -> auto {
+                check_failure<test_exception>(failedFuture, "failure");
+                return move_only(42);
+            };
         }
 
         auto result = await(std::move(sut));
@@ -1053,7 +1057,7 @@ TEST_CASE_FIXTURE(
         sut = async(make_executor<0>(), [&_error = error]() -> move_only {
                   _error = true;
                   throw test_exception("failure");
-              }).recover(make_executor<1>(), [](auto failedFuture) {
+              }).recover(make_executor<1>(), [](auto failedFuture) -> auto {
             check_failure<test_exception>(failedFuture, "failure");
             return move_only(42);
         });
@@ -1077,7 +1081,7 @@ TEST_CASE_FIXTURE(
                         _error = true;
                         throw test_exception("failure");
                     }) ^
-              (executor{make_executor<1>()} & [](auto failedFuture) {
+              (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                   check_failure<test_exception>(failedFuture, "failure");
                   return move_only(42);
               });
@@ -1103,7 +1107,7 @@ TEST_CASE_FIXTURE(
                       lock_t const lock(_block);
                       _error = true;
                       throw test_exception("failure");
-                  }).recover(make_executor<1>(), [](auto failedFuture) {
+                  }).recover(make_executor<1>(), [](auto failedFuture) -> auto {
                 check_failure<test_exception>(failedFuture, "failure");
                 return move_only(42);
             });
@@ -1131,7 +1135,7 @@ TEST_CASE_FIXTURE(
                             _error = true;
                             throw test_exception("failure");
                         }) ^
-                  (executor{make_executor<1>()} & [](auto failedFuture) {
+                  (executor{make_executor<1>()} & [](auto failedFuture) -> auto {
                       check_failure<test_exception>(failedFuture, "failure");
                       return move_only(42);
                   });
@@ -1151,10 +1155,10 @@ TEST_CASE_FIXTURE(test_fixture<move_only>, "future_recover_move_only_with_broken
 
     {
         auto check{false};
-        sut = [&check]() {
-            auto p{
-                package<move_only(move_only)>(immediate_executor, [](move_only x) { return x; })};
-            return std::move(p.second).recover([&check](auto f) {
+        sut = [&check]() -> auto {
+            auto p{package<move_only(move_only)>(immediate_executor,
+                                                 [](move_only x) -> auto { return x; })};
+            return std::move(p.second).recover([&check](auto f) -> auto {
                 check = true;
                 try {
                     return *std::move(f.get_try());
@@ -1169,10 +1173,10 @@ TEST_CASE_FIXTURE(test_fixture<move_only>, "future_recover_move_only_with_broken
     }
     {
         auto check{false};
-        sut = [&check]() {
-            auto p{
-                package<move_only(move_only)>(immediate_executor, [](move_only x) { return x; })};
-            return std::move(p.second) ^ [&check](auto f) {
+        sut = [&check]() -> auto {
+            auto p{package<move_only(move_only)>(immediate_executor,
+                                                 [](move_only x) -> auto { return x; })};
+            return std::move(p.second) ^ [&check](auto f) -> auto {
                 check = true;
                 try {
                     return *std::move(f.get_try());

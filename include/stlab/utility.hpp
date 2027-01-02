@@ -25,6 +25,9 @@
 
 /**************************************************************************************************/
 
+// Keep the inline namespace macros; https://github.com/llvm/llvm-project/issues/256222.
+// Remove this suppression when macro-aware fixes preserve the version namespace.
+// NOLINTNEXTLINE(modernize-concat-nested-namespaces)
 namespace stlab {
 STLAB_VERSION_NAMESPACE_BEGIN()
 
@@ -120,12 +123,14 @@ constexpr auto move_if(T&& t) noexcept -> detail::move_if_helper_t<P, T> {
 
 /**************************************************************************************************/
 
-/// Invokes `f(arg0)`, `f(arg1)`, … `f(argN)`.
-/// @param f Unary function invoked once per argument.
-/// @param args Arguments passed one-by-one to `f`.
+/// Invokes `f` once per argument in order, discarding each result.
+///
+/// - Complexity: One invocation per argument; constant storage plus temporary-result area.
 template <class F, class... Args>
 void for_each_argument(F&& f, Args&&... args) {
-    return (void)std::initializer_list<int>{(std::forward<F>(f)(args), 0)...};
+    // Repeated invocation preserves the supplied callable category.
+    // NOLINTNEXTLINE(bugprone-use-after-move)
+    ((void)std::forward<F>(f)(args), ...);
 }
 
 /**************************************************************************************************/

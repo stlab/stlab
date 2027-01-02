@@ -76,7 +76,7 @@ private:
 
 template <std::size_t I>
 auto make_executor() -> stlab::executor_t {
-    return [_executor = custom_scheduler<I>{}](stlab::task<void() noexcept> f) mutable {
+    return [_executor = custom_scheduler<I>{}](stlab::task<void() noexcept> f) mutable -> auto {
         _executor(std::move(f));
     };
 }
@@ -86,7 +86,7 @@ public:
     using std::runtime_error::runtime_error;
 
     test_exception(const char* message) : std::runtime_error(message) {}
-    ~test_exception() = default;
+    ~test_exception() override = default;
     test_exception(const test_exception&) = default;
     auto operator=(const test_exception&) -> test_exception& = default;
     test_exception(test_exception&&) noexcept = default;
@@ -126,6 +126,7 @@ struct test_fixture {
         check_valid_future(fs...);
     }
 
+    /// Awaits each future and requires an exception of type `E`.
     template <typename E, typename... F>
     void wait_until_future_fails(F&&... f) {
         (void)std::initializer_list<int>{
@@ -135,7 +136,7 @@ struct test_fixture {
     void wait_until_all_tasks_completed() {
         while (_task_counter.load() != 0) {
             stlab::invoke_waiting(
-                [] { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
+                []() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
         }
     }
 
@@ -149,12 +150,7 @@ private:
 
     template <typename E, typename F>
     void wait_until_this_future_fails(F&& f) {
-        try {
-            (void)stlab::await(std::forward<F>(f));
-        } catch (const E&) {
-        } catch (...) {
-            FAIL("Unexpected exception thrown in wait_until_this_future_fails");
-        }
+        REQUIRE_THROWS_AS((void)stlab::await(std::forward<F>(f)), E);
     }
 };
 
@@ -216,9 +212,9 @@ public:
 
     void action() const {
         lock_t lock(*_context->_mutex);
-        stlab::invoke_waiting([&] {
-            _context->_thread_block.wait(lock,
-                                         [&] { return _context->_go && _context->_may_proceed; });
+        stlab::invoke_waiting([&]() -> auto {
+            _context->_thread_block.wait(
+                lock, [&]() -> auto { return _context->_go && _context->_may_proceed; });
         });
     }
 };

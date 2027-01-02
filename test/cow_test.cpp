@@ -203,7 +203,7 @@ TEST_CASE("copy_on_write_interface") {
                       "Default c'tor should be noexcept if the type is noexcept.");
         static_assert(!noexcept(copy_on_write<not_noexcept_ctor>()),
                       "Default c'tor shouldn't be noexcept if the type's c'tor isn't.");
-        REQUIRE_THROWS_AS(([] { copy_on_write<not_noexcept_ctor> ctor_will_throw; }()),
+        REQUIRE_THROWS_AS(([]() -> auto { copy_on_write<not_noexcept_ctor> ctor_will_throw; }()),
                           std::exception);
     }
 

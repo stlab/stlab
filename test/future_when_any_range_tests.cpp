@@ -40,8 +40,8 @@ auto range_pair(T& r) {
 TEST_CASE("future_when_any_range_consumed_ready_copyable_values_are_not_copied") {
     annotate_counters counters;
     using value_t = std::optional<annotate>;
-    auto [p0, f0] =
-        package<value_t()>(immediate_executor, [&] { return value_t{std::in_place, counters}; });
+    auto [p0, f0] = package<value_t()>(immediate_executor,
+                                       [&]() -> auto { return value_t{std::in_place, counters}; });
     std::array futures{std::move(f0)};
     p0();
 
@@ -70,10 +70,10 @@ TEST_CASE("future_when_any_range_preserves_shared_copyable_values") {
 }
 
 TEST_CASE("future_when_any_range_transfers_move_only_value_with_winning_index") {
-    auto [p0, f0] = package<std::unique_ptr<int>()>(immediate_executor,
-                                                    [] { return std::make_unique<int>(42); });
-    auto [p1, f1] = package<std::unique_ptr<int>()>(immediate_executor,
-                                                    [] { return std::make_unique<int>(7); });
+    auto [p0, f0] = package<std::unique_ptr<int>()>(
+        immediate_executor, []() -> auto { return std::make_unique<int>(42); });
+    auto [p1, f1] = package<std::unique_ptr<int>()>(
+        immediate_executor, []() -> auto { return std::make_unique<int>(7); });
     std::array futures{std::move(f0), std::move(f1)};
 
     auto result = when_any(immediate_executor, when_any_result, range_pair(futures));
@@ -102,7 +102,7 @@ TEST_CASE("future_when_any_int_void_empty_range") {
 }
 
 TEST_CASE("future_when_any_void_void_range_with_one_element") {
-    auto [p0, f0] = package<void()>(immediate_executor, [] {});
+    auto [p0, f0] = package<void()>(immediate_executor, []() -> auto {});
     auto result = when_any(immediate_executor, when_any_result, std::pair{&f0, &f0 + 1});
 
     REQUIRE(!result.is_ready());
@@ -111,7 +111,7 @@ TEST_CASE("future_when_any_void_void_range_with_one_element") {
 }
 
 TEST_CASE("future_when_any_int_void_range_with_one_element") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
     auto result = when_any(immediate_executor, when_any_result, std::pair{&f0, &f0 + 1});
 
     REQUIRE(!result.is_ready());
@@ -120,10 +120,10 @@ TEST_CASE("future_when_any_int_void_range_with_one_element") {
 }
 
 TEST_CASE("future_when_any_int_void_range_with_many_elements_first_succeeds") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 1; });
-    auto [p2, f2] = package<int()>(immediate_executor, [] { return 2; });
-    auto [p3, f3] = package<int()>(immediate_executor, [] { return 3; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 1; });
+    auto [p2, f2] = package<int()>(immediate_executor, []() -> auto { return 2; });
+    auto [p3, f3] = package<int()>(immediate_executor, []() -> auto { return 3; });
 
     std::array a{std::move(f0), std::move(f1), std::move(f2), std::move(f3)};
 
@@ -135,10 +135,10 @@ TEST_CASE("future_when_any_int_void_range_with_many_elements_first_succeeds") {
 }
 
 TEST_CASE("future_when_any_int_void_range_with_many_elements_middle_succeeds") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 1; });
-    auto [p2, f2] = package<int()>(immediate_executor, [] { return 2; });
-    auto [p3, f3] = package<int()>(immediate_executor, [] { return 3; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 1; });
+    auto [p2, f2] = package<int()>(immediate_executor, []() -> auto { return 2; });
+    auto [p3, f3] = package<int()>(immediate_executor, []() -> auto { return 3; });
 
     std::array a{std::move(f0), std::move(f1), std::move(f2), std::move(f3)};
 
@@ -150,10 +150,10 @@ TEST_CASE("future_when_any_int_void_range_with_many_elements_middle_succeeds") {
 }
 
 TEST_CASE("future_when_any_int_void_range_with_many_elements_one_succeeds_all_other_fails") {
-    auto [p0, f0] = package<int()>(immediate_executor, [] { return 0; });
-    auto [p1, f1] = package<int()>(immediate_executor, [] { return 1; });
-    auto [p2, f2] = package<int()>(immediate_executor, [] { return 2; });
-    auto [p3, f3] = package<int()>(immediate_executor, [] { return 3; });
+    auto [p0, f0] = package<int()>(immediate_executor, []() -> auto { return 0; });
+    auto [p1, f1] = package<int()>(immediate_executor, []() -> auto { return 1; });
+    auto [p2, f2] = package<int()>(immediate_executor, []() -> auto { return 2; });
+    auto [p3, f3] = package<int()>(immediate_executor, []() -> auto { return 3; });
 
     std::array a{std::move(f0), std::move(f1), std::move(f2), std::move(f3)};
 
@@ -195,11 +195,11 @@ start           sut
      \  F4  /
 */
 TEST_CASE("future_when_any_void_range_with_diamond_formation_elements") {
-    auto [initial_promise, start] = package<int()>(immediate_executor, [] { return 42; });
-    auto f1 = start | [](int x) { return x + 1; };
-    auto f2 = start | [](int x) { return x + 2; };
-    auto f3 = start | [](int x) { return x + 3; };
-    auto f4 = start | [](int x) { return x + 4; };
+    auto [initial_promise, start] = package<int()>(immediate_executor, []() -> auto { return 42; });
+    auto f1 = start | [](int x) -> auto { return x + 1; };
+    auto f2 = start | [](int x) -> auto { return x + 2; };
+    auto f3 = start | [](int x) -> auto { return x + 3; };
+    auto f4 = start | [](int x) -> auto { return x + 4; };
 
     std::array a{std::move(f1), std::move(f2), std::move(f3), std::move(f4)};
     auto result = when_any(immediate_executor, when_any_result, range_pair(a));
@@ -210,8 +210,8 @@ TEST_CASE("future_when_any_void_range_with_diamond_formation_elements") {
 }
 
 TEST_CASE("future_when_any_range_move_only") {
-    auto [p0, f0] = package<move_only()>(immediate_executor, [] { return move_only(0); });
-    auto [p1, f1] = package<move_only()>(immediate_executor, [] { return move_only(1); });
+    auto [p0, f0] = package<move_only()>(immediate_executor, []() -> auto { return move_only(0); });
+    auto [p1, f1] = package<move_only()>(immediate_executor, []() -> auto { return move_only(1); });
 
     std::array a{std::move(f0), std::move(f1)};
 

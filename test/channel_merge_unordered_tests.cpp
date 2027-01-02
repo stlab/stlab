@@ -24,12 +24,12 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result = x; }, _receive[0]);
+        stlab::default_executor, [&](int x) -> auto { result = x; }, _receive[0]);
 
     _receive[0].set_ready();
     _send[0](1);
 
-    wait_until_done([&]() { return result != 0; });
+    wait_until_done([&]() -> auto { return result != 0; });
 
     REQUIRE(1 == result);
 }
@@ -39,12 +39,12 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result = x; }, _receive[0]);
+        stlab::default_executor, [&](int x) -> auto { result = x; }, _receive[0]);
 
     _receive[0].set_ready();
-    auto f = stlab::async(stlab::default_executor, [_sender = _send[0]] { _sender(1); });
+    auto f = stlab::async(stlab::default_executor, [_sender = _send[0]]() -> auto { _sender(1); });
 
-    wait_until_done([&] { return result != 0; });
+    wait_until_done([&]() -> auto { return result != 0; });
 
     REQUIRE(1 == result);
 }
@@ -54,7 +54,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0]);
 
     _receive[0].set_ready();
     for (auto i = 1; i <= 100; ++i) {
@@ -63,7 +63,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1,
 
     auto expected = 100 * (100 + 1) / 2;
 
-    wait_until_done([&]() { return result >= expected; });
+    wait_until_done([&]() -> auto { return result >= expected; });
 
     REQUIRE(expected == result);
 }
@@ -73,16 +73,17 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_1,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0]);
 
     _receive[0].set_ready();
     std::vector<stlab::future<void>> f(100);
     for (auto i = 1; i <= 100; ++i) {
-        f.push_back(stlab::async(stlab::default_executor, [_sender = _send[0], i] { _sender(i); }));
+        f.push_back(stlab::async(stlab::default_executor,
+                                 [_sender = _send[0], i]() -> auto { _sender(i); }));
     }
 
     auto expected = 100 * (100 + 1) / 2;
-    wait_until_done([&]() { return result >= expected; });
+    wait_until_done([&]() -> auto { return result >= expected; });
 
     REQUIRE(expected == result);
 }
@@ -94,14 +95,14 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_2,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0], _receive[1]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0], _receive[1]);
 
     _receive[0].set_ready();
     _receive[1].set_ready();
     _send[0](2);
     _send[1](3);
 
-    wait_until_done([&]() { return result >= 5; });
+    wait_until_done([&]() -> auto { return result >= 5; });
 
     REQUIRE(5 == result);
 }
@@ -111,17 +112,18 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_2,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0], _receive[1]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0], _receive[1]);
 
     _receive[0].set_ready();
     _receive[1].set_ready();
-    auto f = stlab::async(stlab::default_executor,
-                          [_send1 = _send[0], &_send2 = _send[1]] { // one copy,one reference
-                              _send1(2);
-                              _send2(3);
-                          });
+    auto f =
+        stlab::async(stlab::default_executor,
+                     [_send1 = _send[0], &_send2 = _send[1]]() -> auto { // one copy,one reference
+                         _send1(2);
+                         _send2(3);
+                     });
 
-    wait_until_done([&]() { return result >= 5; });
+    wait_until_done([&]() -> auto { return result >= 5; });
 
     REQUIRE(5 == result);
 }
@@ -131,7 +133,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_2,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0], _receive[1]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0], _receive[1]);
 
     _receive[0].set_ready();
     _receive[1].set_ready();
@@ -142,7 +144,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_2,
 
     const auto expected =
         0 + 1 + 1 + 2 + 2 + 3 + 3 + 4 + 4 + 5 + 5 + 6 + 6 + 7 + 7 + 8 + 8 + 9 + 9 + 10;
-    wait_until_done([&] { return result >= expected; });
+    wait_until_done([&]() -> auto { return result >= expected; });
 
     REQUIRE(expected == result);
 }
@@ -152,20 +154,21 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_2,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0], _receive[1]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0], _receive[1]);
 
     _receive[0].set_ready();
     _receive[1].set_ready();
     std::vector<stlab::future<void>> f(20);
     for (auto i = 0; i < 10; i++) {
-        f.push_back(stlab::async(stlab::default_executor, [_send1 = _send[0], i] { _send1(i); }));
         f.push_back(
-            stlab::async(stlab::default_executor, [&_send2 = _send[1], i] { _send2(i + 1); }));
+            stlab::async(stlab::default_executor, [_send1 = _send[0], i]() -> auto { _send1(i); }));
+        f.push_back(stlab::async(stlab::default_executor,
+                                 [&_send2 = _send[1], i]() -> auto { _send2(i + 1); }));
     }
 
     const auto expected =
         0 + 1 + 1 + 2 + 2 + 3 + 3 + 4 + 4 + 5 + 5 + 6 + 6 + 7 + 7 + 8 + 8 + 9 + 9 + 10;
-    wait_until_done([&] { return result >= expected; });
+    wait_until_done([&]() -> auto { return result >= expected; });
 
     REQUIRE(expected == result);
 }
@@ -176,8 +179,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_5,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0], _receive[1], _receive[2],
-        _receive[3], _receive[4]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0], _receive[1],
+        _receive[2], _receive[3], _receive[4]);
 
     for (auto& r : _receive) {
         r.set_ready();
@@ -189,7 +192,7 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_5,
     }
 
     const auto expectation = 2 + 3 + 4 + 5 + 6;
-    wait_until_done([&]() { return result >= expectation; });
+    wait_until_done([&]() -> auto { return result >= expectation; });
 
     REQUIRE(expectation == result);
 }
@@ -199,8 +202,8 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_5,
     std::atomic_int result{0};
 
     auto check = stlab::merge_channel<stlab::unordered_t>(
-        stlab::default_executor, [&](int x) { result += x; }, _receive[0], _receive[1], _receive[2],
-        _receive[3], _receive[4]);
+        stlab::default_executor, [&](int x) -> auto { result += x; }, _receive[0], _receive[1],
+        _receive[2], _receive[3], _receive[4]);
 
     for (auto& r : _receive) {
         r.set_ready();
@@ -208,11 +211,12 @@ TEST_CASE_FIXTURE(channel_test_fixture_int_5,
 
     std::vector<stlab::future<void>> f(5);
     for (auto i = 0; i < 5; i++) {
-        f.push_back(stlab::async(stlab::default_executor, [_send = _send[i], i] { _send(i + 2); }));
+        f.push_back(stlab::async(stlab::default_executor,
+                                 [_send = _send[i], i]() -> auto { _send(i + 2); }));
     }
 
     const auto expectation = 2 + 3 + 4 + 5 + 6;
-    wait_until_done([&]() { return result >= expectation; });
+    wait_until_done([&]() -> auto { return result >= expectation; });
 
     REQUIRE(expectation == result);
 }

@@ -22,7 +22,7 @@ using namespace stlab;
 /**************************************************************************************************/
 
 inline void rest() {
-    invoke_waiting([] { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
+    invoke_waiting([]() -> auto { std::this_thread::sleep_for(std::chrono::milliseconds(1)); });
 }
 
 /**************************************************************************************************/
@@ -39,38 +39,60 @@ void test0(stlab::schedule_mode mode) {
     auto cq(c.executor());
     auto dq(d.executor());
 
-    auto strout([&](std::string str) {
+    auto strout([&](std::string str) -> auto {
         std::scoped_lock<std::mutex> const l(m);
         output.emplace_back(std::move(str));
     });
 
-    aq([&]() noexcept { strout("a1                      ( 1)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    aq([&]() noexcept -> auto { strout("a1                      ( 1)"); });
 
-    bq([&]() noexcept { strout("   b1                   ( 2)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    bq([&]() noexcept -> auto { strout("   b1                   ( 2)"); });
 
-    dq([&]() noexcept { strout("           d1           ( 3)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    dq([&]() noexcept -> auto { strout("           d1           ( 3)"); });
 
-    b([&]() {
+    b([&]() -> auto {
         strout("   b2                   ( 4)");
-    }).then(stlab::immediate_executor, [&]() {
+    }).then(stlab::immediate_executor, [&]() -> auto {
           strout("   b2.1                 ( 4.1)");
       }).detach();
 
-    cq([&]() noexcept { strout("        c1              ( 5)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    cq([&]() noexcept -> auto { strout("        c1              ( 5)"); });
 
-    cq([&]() noexcept { strout("        c2              ( 6)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    cq([&]() noexcept -> auto { strout("        c2              ( 6)"); });
 
-    dq([&]() noexcept { strout("           d2           ( 7)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    dq([&]() noexcept -> auto { strout("           d2           ( 7)"); });
 
-    cq([&]() noexcept { strout("        c3              ( 8)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    cq([&]() noexcept -> auto { strout("        c3              ( 8)"); });
 
-    bq([&]() noexcept { strout("   b3                   ( 9)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    bq([&]() noexcept -> auto { strout("   b3                   ( 9)"); });
 
-    aq([&]() noexcept { strout("a2                      (10)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    aq([&]() noexcept -> auto { strout("a2                      (10)"); });
 
-    aq([&]() noexcept { strout("a3                      (11)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    aq([&]() noexcept -> auto { strout("a3                      (11)"); });
 
-    dq([&]() noexcept { strout("           d3           (12)"); });
+    // Recording failures terminate this required noexcept test task.
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    dq([&]() noexcept -> auto { strout("           d3           (12)"); });
 
     while (true) {
         {
@@ -148,7 +170,9 @@ struct serial_hash {
         _q{stlab::default_executor, mode}, _h(std::move(s), e) {}
 
     void operator()(std::string s, std::uint64_t e) {
-        _q.executor()([this, _e = e, _s = std::move(s)]() noexcept {
+        // Hash recording failures terminate this required noexcept test task.
+        // NOLINTNEXTLINE(bugprone-exception-escape)
+        _q.executor()([this, _e = e, _s = std::move(s)]() noexcept -> auto {
             _h(_s, _e);
             ++_c;
         });
